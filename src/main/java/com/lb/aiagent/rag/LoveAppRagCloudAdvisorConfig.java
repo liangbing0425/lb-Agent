@@ -26,7 +26,7 @@
 //        DashScopeApi dashScopeApi = DashScopeApi.builder()
 //                .apiKey(dashScopeApiKey)
 //                .build();
-//        final String KNOWLEDGE_INDEX = "恋爱大师";
+//        final String KNOWLEDGE_INDEX = "智能体";
 //        DocumentRetriever dashScopeDocumentRetriever = new DashScopeDocumentRetriever(dashScopeApi,
 //                DashScopeDocumentRetrieverOptions.builder()
 //                        .withIndexName(KNOWLEDGE_INDEX)

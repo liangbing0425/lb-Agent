@@ -22,6 +22,9 @@ public class PgVectorVectorStoreConfig {
     @Resource
     private LoveAppDocumentLoader loveAppDocumentLoader;
 
+    @Resource
+    private MyKeywordEnricher myKeywordEnricher;
+
     @Bean
     public VectorStore pgVectorVectorStore(JdbcTemplate jdbcTemplate, @Qualifier("ollamaEmbeddingModel") EmbeddingModel ollamaEmbeddingModel) {
         VectorStore vectorStore = PgVectorStore.builder(jdbcTemplate, ollamaEmbeddingModel)
@@ -34,8 +37,9 @@ public class PgVectorVectorStoreConfig {
                 .maxDocumentBatchSize(10000)         // Optional: defaults to 10000
                 .build();
         // 加载文档
-//        List<Document> documents = loveAppDocumentLoader.loadMarkdowns();
-//        vectorStore.add(documents);
+        List<Document> documents = loveAppDocumentLoader.loadDocuments();
+        List<Document> enrichedDocuments = myKeywordEnricher.enrichDocuments(documents);
+        vectorStore.add(enrichedDocuments);
         return vectorStore;
     }
 }

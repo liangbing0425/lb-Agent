@@ -34,7 +34,7 @@ public class AiController {
     private ChatModel ollamaChatModel;
 
     /**
-     * 同步调用 AI 恋爱大师应用
+     * 同步调用 AI 智能体应用
      *
      * @param message
      * @param chatId
@@ -46,7 +46,7 @@ public class AiController {
     }
 
     /**
-     * SSE 流式调用 AI 恋爱大师应用
+     * SSE 流式调用 AI 智能体应用
      *
      * @param message
      * @param chatId
@@ -54,11 +54,11 @@ public class AiController {
      */
     @GetMapping(value = "/love_app/chat/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> doChatWithLoveAppSSE(String message, String chatId) {
-        return loveApp.doChatByStream(message, chatId);
+        return loveApp.doChatWithRagByStream(message, chatId);
     }
 
     /**
-     * SSE 流式调用 AI 恋爱大师应用
+     * SSE 流式调用 AI 智能体应用
      *
      * @param message
      * @param chatId
@@ -73,7 +73,7 @@ public class AiController {
     }
 
     /**
-     * SSE 流式调用 AI 恋爱大师应用
+     * SSE 流式调用 AI 智能体应用
      *
      * @param message
      * @param chatId

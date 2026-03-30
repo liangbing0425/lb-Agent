@@ -2,7 +2,7 @@
   <div class="love-master-container">
     <div class="header">
       <div class="back-button" @click="goBack">返回</div>
-      <h1 class="title">AI恋爱大师</h1>
+      <h1 class="title">RAG检索</h1>
       <div class="chat-id">会话ID: {{ chatId }}</div>
     </div>
     
@@ -33,15 +33,15 @@ import { chatWithLoveApp } from '../api'
 
 // 设置页面标题和元数据
 useHead({
-  title: 'AI恋爱大师 - 鱼皮AI超级智能体应用平台',
+  title: 'AI恋爱大师 - AI超级智能体应用平台',
   meta: [
     {
       name: 'description',
-      content: 'AI恋爱大师是鱼皮AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'
+      content: 'AI恋爱大师是AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'
     },
     {
       name: 'keywords',
-      content: 'AI恋爱大师,情感顾问,恋爱咨询,AI聊天,情感问题,鱼皮,AI智能体'
+      content: 'AI恋爱大师,情感顾问,恋爱咨询,AI聊天,情感问题,,AI智能体'
     }
   ]
 })
@@ -54,7 +54,7 @@ let eventSource = null
 
 // 生成随机会话ID
 const generateChatId = () => {
-  return 'love_' + Math.random().toString(36).substring(2, 10)
+  return 'user_' + Math.random().toString(36).substring(2, 10)
 }
 
 // 添加消息到列表
@@ -117,7 +117,7 @@ onMounted(() => {
   chatId.value = generateChatId()
   
   // 添加欢迎消息
-  addMessage('欢迎来到AI恋爱大师，请告诉我你的恋爱问题，我会尽力给予帮助和建议。', false)
+  addMessage('欢迎体验，请告诉我你的问题，我会尽力给予帮助和建议。', false)
 })
 
 // 组件销毁前关闭SSE连接

@@ -97,6 +97,41 @@ public class LoveApp {
                 .content();
     }
 
+    /**
+     * 和 RAG 知识库进行对话（流式版本）
+     *
+     * @param message 用户消息
+     * @param chatId  会话ID
+     * @return 流式响应
+     */
+    public Flux<String> doChatWithRagByStream(String message, String chatId) {
+        // 查询重写（同步，在流式开始前完成）
+        String rewrittenMessage = queryRewriter.doQueryRewrite(message);
+
+        return chatClient
+                .prompt()
+                // 使用改写后的查询
+                .user(rewrittenMessage)
+                .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
+                // 开启日志，便于观察效果
+                .advisors(new MyLoggerAdvisor())
+                // 应用 RAG 知识库问答
+                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                // 应用 RAG 检索增强服务（基于云知识库服务）
+                // .advisors(loveAppRagCloudAdvisor)
+                // 应用 RAG 检索增强服务（基于 PgVector 向量存储）
+                // .advisors(new QuestionAnswerAdvisor(pgVectorVectorStore))
+                // 应用自定义的 RAG 检索增强服务（文档查询器 + 上下文增强器）
+                // .advisors(
+                //         LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                //                 loveAppVectorStore, "单身"
+                //         )
+                // )
+                .stream()
+                .content(); // 返回 Flux<String>
+    }
+
+
     record LoveReport(String title, List<String> suggestions) {
 
     }

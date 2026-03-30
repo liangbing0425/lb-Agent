@@ -3,18 +3,10 @@
     <div class="footer-content">
       <div class="footer-section">
         <div class="footer-logo">
-          <h3>鱼皮AI超级智能体应用平台</h3>
-        </div>
-        <div class="footer-links">
-          <a href="#">《用户协议》</a>
-          <a href="#">《隐私政策》</a>
+          <h3>欢迎体验</h3>
         </div>
       </div>
       
-    
-    
-    <div class="footer-bottom">
-      <p>© {{ currentYear }} 鱼皮AI超级智能体应用平台 - 让AI为你服务</p>
     </div>
   </footer>
 </template>
@@ -29,7 +21,7 @@ const currentYear = computed(() => new Date().getFullYear())
 <style scoped>
 .app-footer {
   background-color: #fff;
-  padding: 40px 0 20px;
+  padding: 10px 0 10px;
   color: #666;
   border-top: 1px solid #eee;
   width: 100%;

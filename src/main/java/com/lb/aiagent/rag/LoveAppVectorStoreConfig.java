@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * 恋爱大师向量数据库配置（初始化基于内存的向量数据库 Bean）
+ * 向量数据库配置（初始化基于内存的向量数据库 Bean）
  */
 //@Configuration
 public class LoveAppVectorStoreConfig {
@@ -30,7 +30,7 @@ public class LoveAppVectorStoreConfig {
     VectorStore loveAppVectorStore(@Qualifier("ollamaEmbeddingModel") EmbeddingModel ollamaEmbeddingModel) {
         SimpleVectorStore simpleVectorStore = SimpleVectorStore.builder(ollamaEmbeddingModel).build();
         // 加载文档
-        List<Document> documentList = loveAppDocumentLoader.loadMarkdowns();
+        List<Document> documentList = loveAppDocumentLoader.loadDocuments();
         // 自主切分文档
 //        List<Document> splitDocuments = myTokenTextSplitter.splitCustomized(documentList);
         // 自动补充关键词元信息
