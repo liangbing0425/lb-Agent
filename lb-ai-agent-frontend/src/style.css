@@ -59,9 +59,11 @@ button:focus-visible {
 }
 
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  text-align: center;
+  /* 取消限制，使根容器默认铺满屏幕 */
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  text-align: left;
 }
 
 @media (prefers-color-scheme: light) {

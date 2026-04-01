@@ -1,5 +1,6 @@
 package com.lb.aiagent.rag;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
@@ -22,9 +23,13 @@ public class LoveAppRagCustomAdvisorFactory {
      */
     public static Advisor createLoveAppRagCustomAdvisor(VectorStore vectorStore, String status) {
         // 过滤特定状态的文档
-        Filter.Expression expression = new FilterExpressionBuilder()
+        Filter.Expression expression = null;
+        if (StringUtils.isNotBlank(status)) {
+            expression = new FilterExpressionBuilder()
                 .eq("status", status)
                 .build();
+        }
+
         // 创建文档检索器
         DocumentRetriever documentRetriever = VectorStoreDocumentRetriever.builder()
                 .vectorStore(vectorStore)
@@ -32,6 +37,7 @@ public class LoveAppRagCustomAdvisorFactory {
                 .similarityThreshold(0.5) // 相似度阈值
                 .topK(3) // 返回文档数量
                 .build();
+        
         return RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(documentRetriever)
                 .queryAugmenter(LoveAppContextualQueryAugmenterFactory.createInstance())

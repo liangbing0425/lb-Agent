@@ -2,7 +2,7 @@
   <div class="super-agent-container">
     <div class="header">
       <div class="back-button" @click="goBack">返回</div>
-      <h1 class="title">AI超级智能体</h1>
+      <h1 class="title">Chat GGG</h1>
       <div class="placeholder"></div>
     </div>
     
@@ -18,7 +18,7 @@
     </div>
     
     <div class="footer-container">
-      <AppFooter />
+      <!-- <AppFooter /> -->
     </div>
   </div>
 </template>

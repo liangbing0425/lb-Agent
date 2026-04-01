@@ -1,6 +1,12 @@
 <template>
   <div class="ai-avatar-fallback" :class="type">
-    <span v-if="type === 'love'">❤️</span>
+    <span v-if="type === 'love'">
+      <img 
+        src="@/assets/master.jpg" 
+        alt="Agent" 
+        style="width: 100%; height: auto; display: block;" 
+      />
+    </span>
     <span v-else>🤖</span>
   </div>
 </template>

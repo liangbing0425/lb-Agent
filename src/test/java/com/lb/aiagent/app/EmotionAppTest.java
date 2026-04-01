@@ -8,24 +8,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.util.UUID;
 
 @SpringBootTest
-class LoveAppTest {
+class EmotionAppTest {
 
     @Resource
-    private LoveApp loveApp;
+    private EmotionApp emotionApp;
 
     @Test
     void testChat() {
         String chatId = UUID.randomUUID().toString();
         // 第一轮
         String message = "你好，我是程序员鱼皮";
-        String answer = loveApp.doChat(message, chatId);
+        String answer = emotionApp.doChat(message, chatId);
         // 第二轮
         message = "我想让另一半（编程导航）更爱我";
-        answer = loveApp.doChat(message, chatId);
+        answer = emotionApp.doChat(message, chatId);
         Assertions.assertNotNull(answer);
         // 第三轮
         message = "我的另一半叫什么来着？刚跟你说过，帮我回忆一下";
-        answer = loveApp.doChat(message, chatId);
+        answer = emotionApp.doChat(message, chatId);
         Assertions.assertNotNull(answer);
     }
 
@@ -33,7 +33,7 @@ class LoveAppTest {
     void doChatWithReport() {
         String chatId = UUID.randomUUID().toString();
         String message = "你好，我是程序员鱼皮，我想让另一半（编程导航）更爱我，但我不知道该怎么做";
-        LoveApp.LoveReport loveReport = loveApp.doChatWithReport(message, chatId);
+        EmotionApp.LoveReport loveReport = emotionApp.doChatWithReport(message, chatId);
         Assertions.assertNotNull(loveReport);
     }
 
@@ -41,7 +41,7 @@ class LoveAppTest {
     void doChatWithRag() {
         String chatId = UUID.randomUUID().toString();
         String message = "我已经结婚了，但是婚后关系不太亲密，怎么办？";
-        String answer = loveApp.doChatWithRag(message, chatId);
+        String answer = emotionApp.doChatWithRag(message, chatId);
         Assertions.assertNotNull(answer);
     }
 
@@ -68,7 +68,7 @@ class LoveAppTest {
 
     private void testMessage(String message) {
         String chatId = UUID.randomUUID().toString();
-        String answer = loveApp.doChatWithTools(message, chatId);
+        String answer = emotionApp.doChatWithTools(message, chatId);
         Assertions.assertNotNull(answer);
     }
 
@@ -81,7 +81,7 @@ class LoveAppTest {
 //        Assertions.assertNotNull(answer);
         // 测试图片搜索 MCP
         String message = "帮我搜索一些哄另一半开心的图片";
-        String answer =  loveApp.doChatWithMcp(message, chatId);
+        String answer =  emotionApp.doChatWithMcp(message, chatId);
         Assertions.assertNotNull(answer);
     }
 }

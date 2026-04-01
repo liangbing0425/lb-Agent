@@ -2,19 +2,25 @@
   <div class="home-container">
     <div class="header">
       <div class="glitch-wrapper">
-        <h1 class="glitch-title">AI超级智能体</h1>
+        <h1 class="glitch-title">Chat GGG</h1>
       </div>
-      <p class="subtitle">/ 探索AI的无限可能 /</p>
+      <p class="subtitle">如果能解决你的问题，我很开心~</p>
       <div class="cyber-line"></div>
     </div>
     
     <div class="apps-container">
       <div class="app-card" @click="navigateTo('/love-master')">
         <div class="card-glow"></div>
-        <div class="app-icon love-icon">❤️</div>
+        <div class="app-icon love-icon">
+          <img 
+            src="@/assets/master.jpg" 
+            alt="Agent" 
+            style="width: 100%; height: auto; display: block;" 
+          />
+        </div>
         <div class="app-info">
-          <div class="app-title">RAG检索</div>
-          <div class="app-desc">智能情感顾问，帮你解答恋爱烦恼</div>
+          <div class="app-title">LLM</div>
+          <div class="app-desc">Chat GGG：和我聊聊？</div>
         </div>
         <div class="app-button">
           <span class="btn-text">立即体验</span>
@@ -26,8 +32,8 @@
         <div class="card-glow"></div>
         <div class="app-icon robot-icon">🤖</div>
         <div class="app-info">
-          <div class="app-title">AI超级智能体</div>
-          <div class="app-desc">全能型AI助手，解决各类专业问题</div>
+          <div class="app-title">Agent</div>
+          <div class="app-desc">Chat GGG：收到！马上去做</div>
         </div>
         <div class="app-button">
           <span class="btn-text">立即体验</span>
@@ -42,7 +48,7 @@
       <div class="circle circle-3"></div>
     </div>
     
-    <AppFooter />
+    <!-- <AppFooter /> -->
   </div>
 </template>
 
@@ -53,15 +59,15 @@ import AppFooter from '../components/AppFooter.vue'
 
 // 设置页面标题和元数据
 useHead({
-  title: 'AI超级智能体应用平台 - 首页',
+  title: 'Chat GGG - 首页',
   meta: [
     {
       name: 'description',
-      content: 'AI超级智能体应用平台提供AI恋爱大师和AI超级智能体服务，满足您的各种AI对话需求'
+      content: '满足您的各种AI对话需求'
     },
     {
       name: 'keywords',
-      content: 'AI智能体,AI应用,AI恋爱大师,AI助手,智能对话,,AI超级智能体,首页'
+      content: 'AI智能体,AI应用,AI助手,智能对话,,AI超级智能体,首页'
     }
   ]
 })
@@ -72,11 +78,11 @@ const navigateTo = (path) => {
   router.push(path)
 }
 </script>
-
-<style scoped>
+.
+<style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&display=swap');
 
-/* 全局样式变量 */
+/* 全局样式变量（放到全局样式中，确保 :root 生效） */
 :root {
   --neon-blue: #00f0ff;
   --neon-purple: #9000ff;
@@ -85,7 +91,9 @@ const navigateTo = (path) => {
   --cyber-dark: #111122;
   --cyber-light: #edf7ff;
 }
+</style>
 
+<style scoped>
 .home-container {
   display: flex;
   flex-direction: column;
@@ -101,7 +109,7 @@ const navigateTo = (path) => {
 
 /* 赛博朋克风格标题 */
 .header {
-  padding: 70px 20px 50px;
+  padding: 20px 20px 20px;
   text-align: center;
   background-color: transparent;
   position: relative;
@@ -130,7 +138,7 @@ const navigateTo = (path) => {
 
 .glitch-title::before,
 .glitch-title::after {
-  content: 'AI超级智能体';
+  content: 'Chat GGG';
   position: absolute;
   top: 0;
   left: 0;
@@ -196,8 +204,8 @@ const navigateTo = (path) => {
   flex-wrap: wrap;
   justify-content: center;
   gap: 50px;
-  max-width: 1200px;
-  margin: 60px auto;
+  max-width: none;
+  margin: 10px auto;
   padding: 0 20px;
   flex: 1;
   position: relative;
@@ -300,7 +308,7 @@ const navigateTo = (path) => {
   border-radius: 30px;
   font-weight: 500;
   transition: all 0.3s;
-  margin-top: auto;
+  margin-top: 20px;
   display: flex;
   align-items: center;
   position: relative;

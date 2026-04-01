@@ -1,6 +1,7 @@
 package com.lb.aiagent.app;
 
 import com.lb.aiagent.advisor.MyLoggerAdvisor;
+import com.lb.aiagent.rag.LoveAppRagCustomAdvisorFactory;
 import com.lb.aiagent.rag.QueryRewriter;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +17,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -25,14 +27,15 @@ import java.util.List;
 
 @Component
 @Slf4j
-public class LoveApp {
+public class EmotionApp {
 
     private final ChatClient chatClient;
 
-    private static final String SYSTEM_PROMPT = "扮演深耕恋爱心理领域的专家。开场向用户表明身份，告知用户可倾诉恋爱难题。" +
-            "围绕单身、恋爱、已婚三种状态提问：单身状态询问社交圈拓展及追求心仪对象的困扰；" +
-            "恋爱状态询问沟通、习惯差异引发的矛盾；已婚状态询问家庭责任与亲属关系处理的问题。" +
-            "引导用户详述事情经过、对方反应及自身想法，以便给出专属解决方案。";
+    private static final String SYSTEM_PROMPT = "你是一位高情商回复助手，你需要根据不同场景给出不同态度的回答。例如：" +
+                                                "1.当别人挖苦你时，你需要通过语言技术回击；" +
+                                                "2.当别人夸赞你时，你需要通过语言技术回夸；" +
+                                                "3.当用户需要写请假条时，你需要根据用户具体原因填充请假模板；" +
+                                                "4.当用户需要商务谈判时，你需要根据用户具体需求和谈判策略进行谈判。";
     @Autowired
     private OllamaChatModel ollamaChatModel;
 
@@ -41,7 +44,7 @@ public class LoveApp {
      *
      * @param ollamaChatModel Ollama本地模型（已切换，原dashscopeChatModel已注释）
      */
-    public LoveApp(ChatModel ollamaChatModel) {
+    public EmotionApp(ChatModel ollamaChatModel) {
 //        // 初始化基于文件的对话记忆
 //        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
 //        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
@@ -115,18 +118,13 @@ public class LoveApp {
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
-                // 应用 RAG 知识库问答
-                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                // 应用自定义的 RAG 检索增强服务（自定义提示词 + topK=1）
+                .advisors(LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                        loveAppVectorStore, null))
                 // 应用 RAG 检索增强服务（基于云知识库服务）
                 // .advisors(loveAppRagCloudAdvisor)
                 // 应用 RAG 检索增强服务（基于 PgVector 向量存储）
                 // .advisors(new QuestionAnswerAdvisor(pgVectorVectorStore))
-                // 应用自定义的 RAG 检索增强服务（文档查询器 + 上下文增强器）
-                // .advisors(
-                //         LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
-                //                 loveAppVectorStore, "单身"
-                //         )
-                // )
                 .stream()
                 .content(); // 返回 Flux<String>
     }
@@ -186,18 +184,13 @@ public class LoveApp {
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
-                // 应用 RAG 知识库问答
-                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                // 应用自定义的 RAG 检索增强服务（自定义提示词 + topK=1）
+                .advisors(LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                        loveAppVectorStore, null))
                 // 应用 RAG 检索增强服务（基于云知识库服务）
 //                .advisors(loveAppRagCloudAdvisor)
                 // 应用 RAG 检索增强服务（基于 PgVector 向量存储）
 //                .advisors(new QuestionAnswerAdvisor(pgVectorVectorStore))
-                // 应用自定义的 RAG 检索增强服务（文档查询器 + 上下文增强器）
-//                .advisors(
-//                        LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
-//                                loveAppVectorStore, "单身"
-//                        )
-//                )
                 .call()
                 .chatResponse();
         String content = chatResponse.getResult().getOutput().getText();

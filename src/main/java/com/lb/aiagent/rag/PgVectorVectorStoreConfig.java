@@ -37,9 +37,9 @@ public class PgVectorVectorStoreConfig {
                 .maxDocumentBatchSize(10000)         // Optional: defaults to 10000
                 .build();
         // 加载文档
-        List<Document> documents = loveAppDocumentLoader.loadDocuments();
-        List<Document> enrichedDocuments = myKeywordEnricher.enrichDocuments(documents);
-        vectorStore.add(enrichedDocuments);
+//        List<Document> documents = loveAppDocumentLoader.loadDocuments();
+//        List<Document> enrichedDocuments = myKeywordEnricher.enrichDocuments(documents);
+//        vectorStore.add(enrichedDocuments);
         return vectorStore;
     }
 }

@@ -123,8 +123,8 @@ onMounted(() => {
 .chat-container {
   display: flex;
   flex-direction: column;
-  height: 70vh;
-  min-height: 600px;
+  height: 95vh;
+  min-height: 500px;
   background-color: #f5f5f5;
   border-radius: 8px;
   overflow: hidden;
@@ -135,18 +135,12 @@ onMounted(() => {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
-  padding-bottom: 80px; /* 为输入框留出空间 */
   display: flex;
   flex-direction: column;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 72px; /* 与输入框高度相匹配 */
 }
 
 .message-wrapper {
-  margin-bottom: 16px;
+  margin-bottom: 0px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -156,7 +150,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   max-width: 85%;
-  margin-bottom: 8px;
+  margin-bottom: 0px;
 }
 
 .user-message {
@@ -234,23 +228,20 @@ onMounted(() => {
 }
 
 .chat-input-container {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  display: flex;
   background-color: white;
   border-top: 1px solid #e0e0e0;
   z-index: 100;
-  height: 72px; /* 固定高度 */
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  width: 100%;
 }
 
 .chat-input {
   display: flex;
-  padding: 16px;
-  height: 100%;
+  padding: 8px;
   box-sizing: border-box;
   align-items: center;
+  width: 100%;
 }
 
 .input-box {
@@ -260,8 +251,7 @@ onMounted(() => {
   padding: 10px 16px;
   font-size: 16px;
   resize: none;
-  min-height: 20px;
-  max-height: 40px; /* 限制高度 */
+  height: 100px;
   outline: none;
   transition: border-color 0.3s;
   overflow-y: auto;
@@ -352,11 +342,7 @@ onMounted(() => {
   }
   
   .chat-input-container {
-    height: 64px;
-  }
-  
-  .chat-messages {
-    bottom: 64px;
+    padding: 12px;
   }
 }
 

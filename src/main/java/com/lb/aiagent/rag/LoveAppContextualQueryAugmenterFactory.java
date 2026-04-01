@@ -9,13 +9,21 @@ import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugment
 public class LoveAppContextualQueryAugmenterFactory {
 
     public static ContextualQueryAugmenter createInstance() {
-        PromptTemplate emptyContextPromptTemplate = new PromptTemplate("""
-                你应该输出下面的内容：
-                抱歉，我只能回答交流相关的问题，别的没办法帮到您哦
+        // 自定义提示词模板
+        PromptTemplate promptTemplate = new PromptTemplate("""
+                参考以下上下文信息回答用户问题。如果上下文中没有相关信息，请根据你的知识尽力回答，并告知用户这部分不在参考资料中。
+                
+                上下文信息：
+                {context}
+                
+                用户问题：{query}
+                
+                请回答：
                 """);
+
         return ContextualQueryAugmenter.builder()
-                .allowEmptyContext(false)
-                .emptyContextPromptTemplate(emptyContextPromptTemplate)
+                .promptTemplate(promptTemplate)
+                .allowEmptyContext(true)
                 .build();
     }
 }

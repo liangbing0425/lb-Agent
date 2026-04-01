@@ -2,7 +2,7 @@
   <div class="love-master-container">
     <div class="header">
       <div class="back-button" @click="goBack">返回</div>
-      <h1 class="title">RAG检索</h1>
+      <h1 class="title">Chat GGG</h1>
       <div class="chat-id">会话ID: {{ chatId }}</div>
     </div>
     
@@ -18,7 +18,7 @@
     </div>
     
     <div class="footer-container">
-      <AppFooter />
+      <!--<AppFooter />-->
     </div>
   </div>
 </template>
@@ -33,15 +33,15 @@ import { chatWithLoveApp } from '../api'
 
 // 设置页面标题和元数据
 useHead({
-  title: 'AI恋爱大师 - AI超级智能体应用平台',
+  title: 'Chat GGG - LLM',
   meta: [
     {
       name: 'description',
-      content: 'AI恋爱大师是AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'
+      content: '帮你解答各种问题'
     },
     {
       name: 'keywords',
-      content: 'AI恋爱大师,情感顾问,恋爱咨询,AI聊天,情感问题,,AI智能体'
+      content: 'AI聊天,AI智能体'
     }
   ]
 })
@@ -117,7 +117,7 @@ onMounted(() => {
   chatId.value = generateChatId()
   
   // 添加欢迎消息
-  addMessage('欢迎体验，请告诉我你的问题，我会尽力给予帮助和建议。', false)
+  addMessage('你好~，我是Chat GGG，如果能解决你的问题，我很开心~', false)
 })
 
 // 组件销毁前关闭SSE连接
@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 24px;
-  background-color: #ff6b8b;
+  background-color: #3f51b5;
   color: white;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   position: sticky;
@@ -185,12 +185,11 @@ onBeforeUnmount(() => {
 
 .chat-area {
   flex: 1;
-  padding: 16px;
+  padding: 1px;
   overflow: hidden;
   position: relative;
   /* 设置最小高度确保内容显示正常 */
   min-height: calc(100vh - 56px - 180px); /* 100vh减去头部高度和页脚高度 */
-  margin-bottom: 16px; /* 为页脚留出空间 */
 }
 
 .footer-container {
@@ -211,34 +210,5 @@ onBeforeUnmount(() => {
     font-size: 12px;
   }
   
-  .chat-area {
-    padding: 12px;
-    min-height: calc(100vh - 48px - 160px); /* 调整计算值 */
-    margin-bottom: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .header {
-    padding: 10px 12px;
-  }
-  
-  .back-button {
-    font-size: 14px;
-  }
-  
-  .title {
-    font-size: 16px;
-  }
-  
-  .chat-id {
-    display: none;
-  }
-  
-  .chat-area {
-    padding: 8px;
-    min-height: calc(100vh - 42px - 150px); /* 再次调整计算值 */
-    margin-bottom: 8px;
-  }
 }
 </style> 
