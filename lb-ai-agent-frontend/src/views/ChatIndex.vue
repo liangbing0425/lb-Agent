@@ -1,0 +1,404 @@
+<template>
+  <div class="love-master-container">
+    <ChatSidebar
+      :current-chat-id="chatId"
+      @new-chat="handleNewChat"
+      @temp-chat="handleTempChat"
+      @select-chat="handleSelectChat"
+    />
+    <div class="main-content">
+      <div class="header">
+        <div class="model-selector">
+          <div class="custom-select" @click="toggleDropdown">
+            <span class="selected-text">{{ modelOptions[selectedModel] }}</span>
+            <span class="dropdown-icon" :class="{ 'rotated': isDropdownOpen }">›</span>
+          </div>
+          <div class="dropdown-menu" v-if="isDropdownOpen">
+            <div 
+              class="dropdown-item" 
+              v-for="(label, value) in modelOptions" 
+              :key="value"
+              :class="{ 'selected': selectedModel === value }"
+              @click="selectModel(value)"
+            >
+              {{ label }}
+            </div>
+          </div>
+        </div>
+        <h1 class="title">Chat GGG</h1>
+      </div>
+
+      <div class="content-wrapper">
+        <div class="chat-area">
+          <ChatRoom
+            :messages="messages"
+            :connection-status="connectionStatus"
+            ai-type="love"
+            @send-message="sendMessage"
+          />
+        </div>
+      </div>
+
+      <div class="footer-container">
+        <!--<AppFooter />-->
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
+import { useHead } from '@vueuse/head'
+import ChatRoom from '../components/ChatRoom.vue'
+import ChatSidebar from '../components/ChatSidebar.vue'
+import AppFooter from '../components/AppFooter.vue'
+import { chatWithLoveApp } from '../api'
+
+// 设置页面标题和元数据
+useHead({
+  title: 'Chat GGG - LLM',
+  meta: [
+    {
+      name: 'description',
+      content: '帮你解答各种问题'
+    },
+    {
+      name: 'keywords',
+      content: 'AI聊天,AI智能体'
+    }
+  ]
+})
+
+const router = useRouter()
+const messages = ref([])
+const chatId = ref('')
+const connectionStatus = ref('disconnected')
+const selectedModel = ref('qwen3')
+const isDropdownOpen = ref(false)
+const modelOptions = {
+  'qwen3': 'Qwen 3',
+  'qwen3.5': 'Qwen 3.5'
+}
+let eventSource = null
+
+// 生成随机会话ID
+const generateChatId = () => {
+  return 'user_' + Math.random().toString(36).substring(2, 10)
+}
+
+// 添加消息到列表
+const addMessage = (content, isUser, options = {}) => {
+  messages.value.push({
+    content,
+    isUser,
+    time: new Date().getTime(),
+    isThinking: options.isThinking || false,
+    documents: options.documents || null,
+    ...options
+  })
+}
+
+// 发送消息
+const sendMessage = (message) => {
+  addMessage(message, true)
+  
+  // 连接SSE
+  if (eventSource) {
+    eventSource.close()
+  }
+  
+  // 创建一个带"思考中"状态的AI回复消息
+  const aiMessageIndex = messages.value.length
+  addMessage('', false, { isThinking: true })
+  
+  connectionStatus.value = 'connecting'
+  eventSource = chatWithLoveApp(message, chatId.value)
+  
+  // 监听SSE消息
+  eventSource.onmessage = (event) => {
+    const data = event.data
+    if (data && data !== '[DONE]') {
+      try {
+        // 尝试解析 JSON 格式的响应
+        const response = JSON.parse(data)
+        
+        if (response.type === 'TEXT') {
+          // 文本类型 - 更新AI消息内容
+          if (aiMessageIndex < messages.value.length) {
+            messages.value[aiMessageIndex].content += response.text || ''
+            messages.value[aiMessageIndex].isThinking = false
+          }
+        } else if (response.type === 'DOC_REFERENCES') {
+          // 文档引用类型
+          const documents = response.documents || []
+          if (documents.length > 0) {
+            // 将文档引用信息存储到 references 字段，不显示在消息内容中
+            const references = documents.map(doc => ({
+              id: doc.id,
+              title: doc.content || '',  // 使用 content 作为标题
+              score: doc.score
+            }))
+            // 更新到当前AI消息
+            if (aiMessageIndex < messages.value.length) {
+              messages.value[aiMessageIndex].references = references
+            }
+          }
+        }
+      } catch (e) {
+
+      }
+    }
+    
+    if (data === '[DONE]') {
+      if (aiMessageIndex < messages.value.length) {
+        messages.value[aiMessageIndex].isThinking = false
+      }
+      connectionStatus.value = 'disconnected'
+      eventSource.close()
+    }
+  }
+  
+  // 监听SSE错误
+  eventSource.onerror = (error) => {
+    console.error('SSE Error:', error)
+    // 清除思考状态
+    if (aiMessageIndex < messages.value.length) {
+      messages.value[aiMessageIndex].isThinking = false
+      if (!messages.value[aiMessageIndex].content) {
+        messages.value[aiMessageIndex].content = '连接出错，请重试'
+      }
+    }
+    connectionStatus.value = 'error'
+    eventSource.close()
+  }
+}
+
+// 返回主页
+const goBack = () => {
+  router.push('/')
+}
+
+// 处理新建对话
+const handleNewChat = () => {
+  chatId.value = generateChatId()
+  messages.value = []
+  addMessage('你好~，我是Chat GGG，如果能解决你的问题，我很开心~', false)
+}
+
+// 处理临时对话
+const handleTempChat = () => {
+  const tempId = 'temp_' + Math.random().toString(36).substring(2, 10)
+  chatId.value = tempId
+  messages.value = []
+  addMessage('你好~，我是Chat GGG，临时对话已创建', false)
+}
+
+// 处理选择对话
+const handleSelectChat = (selectedChatId) => {
+  chatId.value = selectedChatId
+  // 这里可以加载该对话的历史消息
+  messages.value = []
+  addMessage('加载对话历史...', false)
+}
+
+// 切换下拉菜单
+const toggleDropdown = () => {
+  isDropdownOpen.value = !isDropdownOpen.value
+}
+
+// 选择模型
+const selectModel = (value) => {
+  selectedModel.value = value
+  isDropdownOpen.value = false
+}
+
+// 页面加载时添加欢迎消息
+onMounted(() => {
+  // 生成聊天ID
+  chatId.value = generateChatId()
+  
+  // 添加欢迎消息
+  addMessage('你好~，我是Chat GGG，如果能解决你的问题，我很开心~', false)
+})
+
+// 组件销毁前关闭SSE连接
+onBeforeUnmount(() => {
+  if (eventSource) {
+    eventSource.close()
+  }
+})
+</script>
+
+<style scoped>
+.love-master-container {
+  display: flex;
+  flex-direction: row;
+  min-height: 100vh;
+  background-color: #1a1a1a;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 24px;
+  background-color: #1a1a1a;
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid #3a3a3a;
+  z-index: 10;
+  position: relative;
+}
+
+.model-selector {
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.custom-select {
+  background-color: #1a1a1a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0px 6px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-select:hover {
+  background-color: #2a2a2a;
+}
+
+.selected-text {
+  flex: 1;
+}
+
+.dropdown-icon {
+  font-size: 16px;
+  transition: transform 0.3s ease;
+  color: #888;
+  transform: rotate(-90deg);
+}
+
+.dropdown-icon.rotated {
+  transform: rotate(90deg);
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  background-color: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 100;
+  white-space: nowrap;
+}
+
+.dropdown-item {
+  padding: 8px 12px;
+  width: auto;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.dropdown-item:hover {
+  background-color: #3a3a3a;
+}
+
+.dropdown-item.selected {
+  background-color: #4a4a4a;
+  color: #fff;
+}
+
+.model-select option {
+  background-color: #333;
+  color: #fff;
+}
+
+.back-button {
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.2s;
+}
+
+.back-button:hover {
+  opacity: 0.8;
+}
+
+.back-button:before {
+  content: '←';
+  margin-right: 8px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: bold;
+  margin: 0;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.chat-id {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.content-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.chat-area {
+  flex: 1;
+  padding: 1px;
+  overflow: hidden;
+  position: relative;
+}
+
+.footer-container {
+  margin-top: auto;
+}
+
+/* 响应式样式 */
+@media (max-width: 768px) {
+  .header {
+    padding: 12px 16px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .chat-id {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .love-master-container {
+    flex-direction: column;
+  }
+}
+
+</style> 

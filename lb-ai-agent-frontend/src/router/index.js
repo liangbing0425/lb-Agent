@@ -13,7 +13,7 @@ const routes = [
   {
     path: '/love-master',
     name: 'LoveMaster',
-    component: () => import('../views/LoveMaster.vue'),
+    component: () => import('../views/ChatIndex.vue'),
     meta: {
       title: 'AI恋爱大师 - AI超级智能体应用平台',
       description: 'AI恋爱大师是AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'

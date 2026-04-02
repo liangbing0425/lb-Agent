@@ -28,6 +28,21 @@ body {
   place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  overflow: hidden; /* 隐藏整个页面的滚动条 */
+}
+
+/* 隐藏 Webkit 浏览器的滚动条 */
+body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 隐藏 HTML 元素的滚动条 */
+html {
+  overflow: hidden;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 h1 {
