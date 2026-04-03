@@ -99,14 +99,27 @@
         你已暂停本次回答
       </div>
     </div>
-
+    <!-- 滚动到底部按钮 - 固定在聊天区域底部 -->
+    <button
+      v-if="!isAtBottom"
+      @click="scrollToEnd"
+      class="scroll-to-bottom-btn"
+    >
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+        <polyline points="7,8 12,14 17,8"></polyline>
+      </svg>
+    </button>
     <!-- 输入区域 -->
     <div class="chat-input-container">
+      <!-- 底部渐变阴影 - 跟随输入框高度 -->
+      <div class="bottom-gradient-shadow"></div>
       <div class="chat-input">
         <div class="input-wrapper">
           <textarea
             v-model="inputMessage"
-            @keydown.enter.prevent="sendMessage"
+            ref="textareaRef"
+            @input="autoResize"
+            @keydown.enter="handleEnterKey"
             placeholder="期待您的问题，shift+enter换行"
             class="input-box"
           ></textarea>
@@ -135,7 +148,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick, watch, computed } from 'vue'
+import { ref, reactive, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 import AiAvatarFallback from './AiAvatarFallback.vue'
 
 const props = defineProps({
@@ -157,6 +170,8 @@ const emit = defineEmits(['send-message', 'stop-generation'])
 
 const inputMessage = ref('')
 const messagesContainer = ref(null)
+const textareaRef = ref(null)
+const isAtBottom = ref(true)
 
 // 根据AI类型选择不同头像
 const aiAvatar = computed(() => {
@@ -176,6 +191,26 @@ const hasPausedWithContent = computed(() => {
   return false
 })
 
+// 自动调整输入框高度
+const autoResize = () => {
+  if (textareaRef.value) {
+    textareaRef.value.style.height = 'auto'
+    const newHeight = Math.min(textareaRef.value.scrollHeight, 300)
+    textareaRef.value.style.height = newHeight + 'px'
+  }
+}
+
+// 处理回车键：Enter 发送，Shift+Enter 换行
+const handleEnterKey = (event) => {
+  if (event.shiftKey) {
+    // Shift+Enter → 不阻止默认行为，允许换行
+    return
+  }
+  // 单独 Enter → 发送消息
+  event.preventDefault()
+  sendMessage()
+}
+
 // 发送消息
 const sendMessage = () => {
   if (props.connectionStatus === 'connecting') {
@@ -186,6 +221,10 @@ const sendMessage = () => {
     if (!inputMessage.value.trim()) return
     emit('send-message', inputMessage.value)
     inputMessage.value = ''
+    // 重置输入框高度
+    if (textareaRef.value) {
+      textareaRef.value.style.height = '120px'
+    }
   }
 }
 
@@ -246,7 +285,22 @@ const scrollToBottom = async () => {
   await nextTick()
   if (messagesContainer.value) {
     messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    isAtBottom.value = true
   }
+}
+
+// 监听滚动，判断是否在底部
+const handleScroll = () => {
+  if (messagesContainer.value) {
+    const { scrollTop, scrollHeight, clientHeight } = messagesContainer.value
+    // 距离底部小于10px视为在底部
+    isAtBottom.value = scrollHeight - scrollTop - clientHeight < 10
+  }
+}
+
+// 点击按钮滚动到底部
+const scrollToEnd = () => {
+  scrollToBottom()
 }
 
 // 监听消息变化与内容变化，自动滚动
@@ -260,6 +314,17 @@ watch(() => props.messages.map(m => m.content).join(''), () => {
 
 onMounted(() => {
   scrollToBottom()
+  // 添加滚动监听
+  if (messagesContainer.value) {
+    messagesContainer.value.addEventListener('scroll', handleScroll)
+  }
+})
+
+onUnmounted(() => {
+  // 移除滚动监听
+  if (messagesContainer.value) {
+    messagesContainer.value.removeEventListener('scroll', handleScroll)
+  }
 })
 </script>
 
@@ -282,7 +347,71 @@ onMounted(() => {
   flex-direction: column;
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE & Edge */
-  height: 100%;
+  padding-bottom: 10px;
+  position: relative;
+}
+
+.bottom-gradient-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(26, 26, 26, 0) 0%,
+    rgba(26, 26, 26, 0.3) 30%,
+    rgba(26, 26, 26, 0.6) 60%,
+    rgba(26, 26, 26, 0.9) 90%,
+    #1a1a1a 100%
+  );
+  transform: translateY(-100%);
+  z-index: 10;
+}
+
+/* 滚动到底部按钮 */
+.scroll-to-bottom-btn {
+  padding: 0;
+  position: absolute;
+  bottom: 170px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 15;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+
+.scroll-to-bottom-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+  transform: translateX(-50%) scale(1.1);
+}
+
+.scroll-to-bottom-btn svg {
+  animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+  0%, 20%, 50%, 80%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(3px);
+  }
+  60% {
+    transform: translateY(2px);
+  }
 }
 
 /* 隐藏Webkit浏览器的滚动条 */
@@ -391,14 +520,14 @@ onMounted(() => {
   background-color: #1a1a1a;
   z-index: 100;
   width: 100%;
-  height: 145px;
+  position: relative;
 }
 
 .chat-input {
   display: flex;
   box-sizing: border-box;
   width: 100%;
-  padding: 16px 16px 0 16px;
+  padding: 0px 16px 0 16px;
 }
 
 .input-wrapper {
@@ -414,7 +543,8 @@ onMounted(() => {
   padding-right: 50px;
   font-size: 16px;
   resize: none;
-  height: 100px;
+  min-height: 120px;
+  max-height: 300px;
   outline: none;
   transition: border-color 0.3s;
   overflow-y: auto;
