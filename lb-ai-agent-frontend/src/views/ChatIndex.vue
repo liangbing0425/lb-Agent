@@ -35,6 +35,7 @@
             :connection-status="connectionStatus"
             ai-type="love"
             @send-message="sendMessage"
+            @stop-generation="stopGeneration"
           />
         </div>
       </div>
@@ -106,6 +107,20 @@ const sendMessage = (message) => {
   // 连接SSE
   if (eventSource) {
     eventSource.close()
+  }
+  
+  // 清除之前消息的暂停状态
+  for (let i = 0; i < messages.value.length; i++) {
+    if (messages.value[i].isPaused) {
+      const msg = messages.value[i]
+      const hasContent = msg.content && msg.content.trim()
+      // 只有有内容的消息才清除暂停状态，无内容的消息保持"本次回答已暂停"显示
+      messages.value[i] = {
+        ...msg,
+        isPaused: hasContent ? false : true,
+        isThinking: hasContent ? false : msg.isThinking
+      }
+    }
   }
   
   // 创建一个带"思考中"状态的AI回复消息
@@ -228,6 +243,33 @@ onBeforeUnmount(() => {
     eventSource.close()
   }
 })
+
+// 停止生成
+const stopGeneration = () => {
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+
+  // 找到最后一条 AI 消息并标记为已暂停
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    if (!messages.value[i].isUser) {
+      // 使用 Object.assign 确保响应性更新
+      const msg = messages.value[i]
+      const isThinking = msg.isThinking
+      const hasContent = msg.content && msg.content.trim()
+
+      messages.value[i] = {
+        ...msg,
+        isPaused: true,
+        isThinking: isThinking && !hasContent // 思考中且无内容则保持thinking状态
+      }
+      break
+    }
+  }
+
+  connectionStatus.value = 'disconnected'
+}
 </script>
 
 <style scoped>

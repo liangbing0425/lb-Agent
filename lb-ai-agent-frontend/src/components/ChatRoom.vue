@@ -4,35 +4,43 @@
     <div class="chat-messages" ref="messagesContainer">
       <div v-for="(msg, index) in messages" :key="index" class="message-wrapper">
         <!-- AI消息 -->
-        <div v-if="!msg.isUser" 
-             class="message ai-message" 
+        <div v-if="!msg.isUser"
+             class="message ai-message"
              :class="[msg.type]">
           <div class="avatar ai-avatar">
             <AiAvatarFallback :type="aiType" />
           </div>
-          <div class="message-bubble">
-            <div class="message-content">
-              <!-- 思考中状态 -->
-              <span v-if="msg.isThinking" class="thinking-text">
-                思考中<span class="thinking-dots"></span>
-              </span>
-              <!-- 实际内容 -->
-              <span v-else>{{ msg.content }}</span>
-              <!-- 打字光标 -->
-              <span v-if="connectionStatus === 'connecting' && index === messages.length - 1 && !msg.isThinking" class="typing-indicator">▋</span>
+          <div class="message-body">
+            <div class="message-bubble">
+              <div class="message-content">
+                <!-- 思考中状态 -->
+                <span v-if="msg.isThinking && !msg.isPaused" class="thinking-text">
+                  思考中<span class="thinking-dots"></span>
+                </span>
+                <!-- 思考中暂停 -->
+                <span v-else-if="msg.isThinking && msg.isPaused" class="paused-text">
+                  本次回答已暂停
+                </span>
+                <!-- 实际内容 -->
+                <span v-else>{{ msg.content }}</span>
+                <!-- 打字光标 -->
+                <span v-if="connectionStatus === 'connecting' && index === messages.length - 1 && !msg.isThinking" class="typing-indicator">▋</span>
+              </div>
             </div>
-            <!-- AI消息操作栏 -->
-            <div v-if="!msg.isUser && !msg.isThinking" class="message-actions">
-              <button
-                @click="copyMessage(msg.content)"
-                class="action-btn copy-btn"
-                title="复制"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-              </button>
+            <!-- AI消息操作栏 - 暂停时也显示 -->
+            <div v-if="!msg.isUser && (msg.isPaused || !msg.isThinking)" class="message-actions">
+              <div class="tooltip-wrapper">
+                <button
+                  @click="copyMessage(msg.content)"
+                  class="action-btn copy-btn"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                </button>
+                <span class="tooltip-text">复制</span>
+              </div>
               <div
                 v-if="msg.references && msg.references.length > 0"
                 class="source-btn-wrapper"
@@ -61,19 +69,23 @@
         
         <!-- 用户消息 -->
         <div v-else class="message user-message" :class="[msg.type]">
-          <div class="message-bubble">
-            <div class="message-content">{{ msg.content }}</div>
+          <div class="message-body">
+            <div class="message-bubble">
+              <div class="message-content">{{ msg.content }}</div>
+            </div>
             <div class="message-actions user-actions">
-              <button 
-                @click="copyMessage(msg.content)" 
-                class="action-btn copy-btn"
-                title="复制"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-              </button>
+              <div class="tooltip-wrapper">
+                <button 
+                  @click="copyMessage(msg.content)" 
+                  class="action-btn copy-btn"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                </button>
+                <span class="tooltip-text">复制</span>
+              </div>
               <div class="message-time">{{ formatTime(msg.time) }}</div>
             </div>
           </div>
@@ -82,24 +94,42 @@
           </div>
         </div>
       </div>
+      <!-- 暂停提示 -->
+      <div v-if="hasPausedWithContent" class="chat-paused-notice">
+        你已暂停本次回答
+      </div>
     </div>
 
     <!-- 输入区域 -->
     <div class="chat-input-container">
       <div class="chat-input">
-        <textarea 
-          v-model="inputMessage" 
-          @keydown.enter.prevent="sendMessage"
-          placeholder="请输入消息..." 
-          class="input-box"
-          :disabled="connectionStatus === 'connecting'"
-        ></textarea>
-        <button 
-          @click="sendMessage" 
-          class="send-button"
-          :disabled="connectionStatus === 'connecting' || !inputMessage.trim()"
-        >发送</button>
+        <div class="input-wrapper">
+          <textarea
+            v-model="inputMessage"
+            @keydown.enter.prevent="sendMessage"
+            placeholder="期待您的问题，shift+enter换行"
+            class="input-box"
+          ></textarea>
+          <button 
+            @click="sendMessage" 
+            class="send-button"
+            :class="{ 'stop-button': connectionStatus === 'connecting' }"
+            :disabled="connectionStatus !== 'connecting' && !inputMessage.trim()"
+          >
+            <!-- 暂停按钮图标 -->
+            <svg v-if="connectionStatus === 'connecting'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <!-- 发送按钮图标 -->
+            <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
       </div>
+      <div class="footer">内容由GGG生成，仅供参考</div>
     </div>
   </div>
 </template>
@@ -119,28 +149,44 @@ const props = defineProps({
   },
   aiType: {
     type: String,
-    default: 'default'  // 'love' 或 'super'
+    default: 'default'
   }
 })
 
-const emit = defineEmits(['send-message'])
+const emit = defineEmits(['send-message', 'stop-generation'])
 
 const inputMessage = ref('')
 const messagesContainer = ref(null)
 
 // 根据AI类型选择不同头像
 const aiAvatar = computed(() => {
-  return props.aiType === 'love' 
+  return props.aiType === 'love'
     ? '/ai-love-avatar.png'  // 恋爱大师头像
     : '/ai-super-avatar.png' // 超级智能体头像
 })
 
+// 检测是否有暂停且有内容的AI消息
+const hasPausedWithContent = computed(() => {
+  for (let i = props.messages.length - 1; i >= 0; i--) {
+    const msg = props.messages[i]
+    if (!msg.isUser && msg.isPaused && !msg.isThinking && msg.content) {
+      return true
+    }
+  }
+  return false
+})
+
 // 发送消息
 const sendMessage = () => {
-  if (!inputMessage.value.trim()) return
-
-  emit('send-message', inputMessage.value)
-  inputMessage.value = ''
+  if (props.connectionStatus === 'connecting') {
+    // 正在生成时点击按钮，触发暂停
+    emit('stop-generation')
+  } else {
+    // 正常发送消息
+    if (!inputMessage.value.trim()) return
+    emit('send-message', inputMessage.value)
+    inputMessage.value = ''
+  }
 }
 
 // 复制消息内容
@@ -221,12 +267,11 @@ onMounted(() => {
 .chat-container {
   display: flex;
   flex-direction: column;
-  height: 95vh;
-  min-height: 500px;
   background-color: #1a1a1a;
   border-radius: 8px;
   overflow: hidden;
   position: relative;
+  height: 92vh;
 }
 
 .chat-messages {
@@ -237,6 +282,7 @@ onMounted(() => {
   flex-direction: column;
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE & Edge */
+  height: 100%;
 }
 
 /* 隐藏Webkit浏览器的滚动条 */
@@ -255,7 +301,7 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   max-width: 85%;
-  margin-bottom: 20px;
+  margin-bottom: 8px;
 }
 
 .user-message {
@@ -292,9 +338,15 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #007bff;
+  background-color: #718dac;
   color: white;
   font-weight: bold;
+}
+
+.message-body {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
 }
 
 .message-bubble {
@@ -306,7 +358,7 @@ onMounted(() => {
 }
 
 .user-message .message-bubble {
-  background-color: #007bff;
+  background-color: #353637;
   color: white;
   border-bottom-right-radius: 4px;
   text-align: left;
@@ -330,30 +382,36 @@ onMounted(() => {
   opacity: 0.7;
   margin-top: 4px;
   text-align: right;
+  color: #a3a3a3
 }
 
 .chat-input-container {
   display: flex;
-  background-color: #2a2a2a;
-  border-top: 1px solid #3a3a3a;
+  flex-direction: column;
+  background-color: #1a1a1a;
   z-index: 100;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.3);
   width: 100%;
+  height: 145px;
 }
 
 .chat-input {
   display: flex;
-  padding: 8px;
   box-sizing: border-box;
-  align-items: center;
   width: 100%;
+  padding: 16px 16px 0 16px;
+}
+
+.input-wrapper {
+  flex-grow: 1;
+  position: relative;
 }
 
 .input-box {
-  flex-grow: 1;
+  width: 100%;
   border: 1px solid #3a3a3a;
   border-radius: 20px;
   padding: 10px 16px;
+  padding-right: 50px;
   font-size: 16px;
   resize: none;
   height: 100px;
@@ -364,6 +422,7 @@ onMounted(() => {
   -ms-overflow-style: none; /* IE & Edge */
   background-color: #333;
   color: #fff;
+  box-sizing: border-box;
 }
 
 /* 隐藏Webkit浏览器的滚动条 */
@@ -371,26 +430,43 @@ onMounted(() => {
   display: none;
 }
 
-.input-box:focus {
-  border-color: #4096ff;
+.send-button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background-color: #ccc;
+  color: #333;
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  padding: 0;
+  outline: none;
 }
 
-.send-button {
-  margin-left: 12px;
-  background-color: #007bff;
-  color: white;
-  border: none;
-  border-radius: 20px;
-  padding: 0 20px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: background-color 0.3s;
-  height: 40px;
-  align-self: center;
+.send-button:not(:disabled) {
+  background-color: white;
+  color: #333;
 }
 
 .send-button:hover:not(:disabled) {
-  background-color: #0069d9;
+  background-color: #f0f0f0;
+  transform: scale(1.05);
+}
+
+/* 暂停按钮样式 */
+.send-button.stop-button {
+  background-color: #e8e8e8;
+  color: #333;
+}
+
+.send-button.stop-button:hover {
+  background-color: #d9d9d9;
 }
 
 .typing-indicator {
@@ -432,9 +508,31 @@ onMounted(() => {
   100% { opacity: 0; }
 }
 
+/* 已暂停状态样式 */
+.paused-text {
+  font-style: italic;
+}
+
+/* 聊天区域底部暂停提示 */
+.chat-paused-notice {
+  text-align: center;
+  padding: 4px 16px;
+  color: #6d6d6d;
+  font-size: 14px;
+}
+
 .input-box:disabled, .send-button:disabled {
-  opacity: 0.6;
+  background-color: #ccc;
   cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.footer {
+  text-align: center;
+  font-size: 12px;
+  color: #a3a3a3;
+  padding: 0 0 8px 0;
+  margin: 0;
 }
 
 /* 响应式设计 */
@@ -453,11 +551,14 @@ onMounted(() => {
   
   .input-box {
     padding: 8px 12px;
+    padding-right: 50px;
   }
-  
+
   .send-button {
-    padding: 0 15px;
-    font-size: 14px;
+    width: 32px;
+    height: 32px;
+    right: 8px;
+    bottom: 12px;
   }
 }
 
@@ -506,33 +607,69 @@ onMounted(() => {
 .message-actions {
   display: flex;
   gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 4px;
+  padding-left: 4px;
 }
 
 .action-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 2px;
-  background-color: #e6f7ff;
-  border: 1px solid #91d5ff;
+  padding: 1px 1px;
+  background-color: #1a1a1a;
+  border: none;
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
-  color: #0050b3;
+  color: #a3a3a3;
   outline: none;
 }
 
-.action-btn:hover {
-  background-color: #bae7ff;
-  border-color: #69c0ff;
-  color: #0050b3;
+.action-btn:hover,
+.action-btn:focus {
+  background-color: #3f3f3f;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
-.copy-btn {
-  min-width: 24px;
+/* 自定义tooltip */
+.tooltip-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip-text {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #333;
+  color: #fff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+  z-index: 100;
+  border: none;
+}
+
+.tooltip-text::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: #333;
+}
+
+.tooltip-wrapper:hover .tooltip-text {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* 源按钮容器 */
@@ -642,7 +779,8 @@ onMounted(() => {
 .user-actions {
   flex-direction: row;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 8px;
+  padding-right: 4px;
 }
 
 @keyframes fadeIn {
