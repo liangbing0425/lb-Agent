@@ -14,10 +14,10 @@ import java.util.List;
  * 向量数据库配置（初始化基于内存的向量数据库 Bean）
  */
 //@Configuration
-public class LoveAppVectorStoreConfig {
+public class VectorStoreConfig {
 
     @Resource
-    private LoveAppDocumentLoader loveAppDocumentLoader;
+    private DocumentLoader documentLoader;
 
     @Resource
     private MyTokenTextSplitter myTokenTextSplitter;
@@ -26,10 +26,10 @@ public class LoveAppVectorStoreConfig {
     private MyKeywordEnricher myKeywordEnricher;
 
     @Bean
-    VectorStore loveAppVectorStore(@Qualifier("ollamaEmbeddingModel") EmbeddingModel ollamaEmbeddingModel) {
+    VectorStore vectorStore(@Qualifier("ollamaEmbeddingModel") EmbeddingModel ollamaEmbeddingModel) {
         SimpleVectorStore simpleVectorStore = SimpleVectorStore.builder(ollamaEmbeddingModel).build();
         // 加载文档
-        List<Document> documentList = loveAppDocumentLoader.loadDocuments();
+        List<Document> documentList = documentLoader.loadDocuments();
         // 自主切分文档
 //        List<Document> splitDocuments = myTokenTextSplitter.splitCustomized(documentList);
         // 自动补充关键词元信息

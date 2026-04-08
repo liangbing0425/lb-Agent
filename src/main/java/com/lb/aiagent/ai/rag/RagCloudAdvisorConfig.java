@@ -16,13 +16,13 @@
 // */
 ////@Configuration
 ////@Slf4j
-//public class LoveAppRagCloudAdvisorConfig {
+//public class RagCloudAdvisorConfig {
 //
 //    @Value("${spring.ai.dashscope.api-key}")
 //    private String dashScopeApiKey;
 //
 //    @Bean
-//    public Advisor loveAppRagCloudAdvisor() {
+//    public Advisor appRagCloudAdvisor() {
 //        DashScopeApi dashScopeApi = DashScopeApi.builder()
 //                .apiKey(dashScopeApiKey)
 //                .build();

@@ -17,7 +17,7 @@ import static org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgIndexT
 public class PgVectorVectorStoreConfig {
 
     @Resource
-    private LoveAppDocumentLoader loveAppDocumentLoader;
+    private DocumentLoader documentLoader;
 
     @Resource
     private MyKeywordEnricher myKeywordEnricher;
@@ -34,7 +34,7 @@ public class PgVectorVectorStoreConfig {
                 .maxDocumentBatchSize(10000)         // Optional: defaults to 10000
                 .build();
         // 加载文档
-//        List<Document> documents = loveAppDocumentLoader.loadDocuments();
+//        List<Document> documents = documentLoader.loadDocuments();
 //        List<Document> enrichedDocuments = myKeywordEnricher.enrichDocuments(documents);
 //        vectorStore.add(enrichedDocuments);
         return vectorStore;

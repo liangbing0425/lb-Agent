@@ -38,7 +38,7 @@ public class AiController {
      * @return
      */
     @GetMapping(value = "/chat/ask/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<AiChatResponse> doChatWithLoveAppSSE(String message, String chatId) {
+    public Flux<AiChatResponse> doChatByAskSSE(String message, String chatId) {
         return chatService.doChatByStream(message, chatId);
     }
 
@@ -49,7 +49,7 @@ public class AiController {
      * @return
      */
     @GetMapping("/chat/agent/sse")
-    public Flux<AiChatResponse> doChatWithManus(String message) {
+    public Flux<AiChatResponse> doChatByAgentSSE(String message) {
         AgentGGG agentGGG = new AgentGGG(allTools, ollamaChatModel);
         return agentGGG.runStream(message);
     }

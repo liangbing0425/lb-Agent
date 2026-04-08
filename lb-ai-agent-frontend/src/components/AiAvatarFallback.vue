@@ -30,10 +30,6 @@ defineProps({
   border-radius: 50%;
 }
 
-.love {
-  background: linear-gradient(45deg, #ff6b8b, #ff8e8e);
-}
-
 .default, .super {
   background: linear-gradient(45deg, #3f51b5, #5677fc);
 }

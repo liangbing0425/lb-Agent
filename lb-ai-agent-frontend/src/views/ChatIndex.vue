@@ -1,5 +1,5 @@
 <template>
-  <div class="love-master-container">
+  <div class="chatIndex-container">
     <ChatSidebar
       :current-chat-id="chatId"
       @new-chat="handleNewChat"
@@ -34,7 +34,7 @@
             :messages="messages"
             :connection-status="connectionStatus"
             :chat-mode="selectedChatMode"
-            :ai-type="selectedChatMode === 'agent' ? 'super' : 'love'"
+            :ai-type="selectedChatMode === 'agent' ? 'agent' : 'ask'"
             @send-message="sendMessage"
             @stop-generation="stopGeneration"
             @mode-change="handleModeChange"
@@ -84,7 +84,7 @@ const modelOptions = {
   'qwen3.5': 'Qwen 3.5'
 }
 
-// 聊天模式：ask => 普通问答，agent => 智能体对话（使用 chatWithManus）
+// 聊天模式：ask => 普通问答，agent => 智能体对话
 const selectedChatMode = ref('ask')
 const modeOptions = {
   ask: 'Ask',
@@ -141,10 +141,10 @@ const sendMessage = (message) => {
   connectionStatus.value = 'connecting'
   // 根据所选模式选择不同的 SSE 接口
   if (selectedChatMode.value === 'agent') {
-    // 智能体对话（Agent），使用 chatWithManus
+    // 智能体对话（Agent）
     eventSource = chatByAgent(message)
   } else {
-    // 普通问答（Ask），使用 chatWithLoveApp（保留 chatId）
+    // 普通问答（Ask）（保留 chatId）
     eventSource = chatByAsk(message, chatId.value)
   }
   
@@ -320,7 +320,7 @@ const stopGeneration = () => {
 </script>
 
 <style scoped>
-.love-master-container {
+.chatIndex-container {
   display: flex;
   flex-direction: row;
   min-height: 100vh;
@@ -485,7 +485,7 @@ const stopGeneration = () => {
 }
 
 @media (max-width: 480px) {
-  .love-master-container {
+  .chatIndex-container {
     flex-direction: column;
   }
 }

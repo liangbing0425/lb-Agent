@@ -3,7 +3,7 @@ package com.lb.aiagent.service;
 import com.lb.aiagent.ai.advisor.MyLoggerAdvisor;
 import com.lb.aiagent.ai.chatmemory.FileBasedChatMemory;
 import com.lb.aiagent.model.response.AiChatResponse;
-import com.lb.aiagent.ai.rag.LoveAppRagCustomAdvisorFactory;
+import com.lb.aiagent.ai.rag.RagCustomAdvisorFactory;
 import com.lb.aiagent.ai.rag.QueryRewriter;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -86,8 +86,8 @@ public class ChatService {
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
                 // 应用自定义的 RAG 检索增强服务，通过 sink 捕获文档
-                .advisors(LoveAppRagCustomAdvisorFactory.createEmotionAppRagCustomAdvisor(
-                        loveAppVectorStore, null, documentSink::tryEmitValue))
+                .advisors(RagCustomAdvisorFactory.createEmotionAppRagCustomAdvisor(
+                        vectorStore, null, documentSink::tryEmitValue))
                 .stream()
                 .content()
                 .map(AiChatResponse::text);
@@ -128,10 +128,10 @@ public class ChatService {
     }
 
     @Resource
-    private VectorStore loveAppVectorStore;
+    private VectorStore vectorStore;
 
     @Autowired(required = false)
-    private Advisor loveAppRagCloudAdvisor;
+    private Advisor ragCloudAdvisor;
 
     @Resource
     private VectorStore pgVectorVectorStore;

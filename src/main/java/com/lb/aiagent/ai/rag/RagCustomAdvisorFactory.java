@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 /**
  * 创建自定义的 RAG 检索增强顾问的工厂
  */
-public class LoveAppRagCustomAdvisorFactory {
+public class RagCustomAdvisorFactory {
 
     /**
      * 创建自定义的 RAG 检索增强顾问（带文档捕获功能）
@@ -60,7 +60,7 @@ public class LoveAppRagCustomAdvisorFactory {
         
         return RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(capturingRetriever)
-                .queryAugmenter(LoveAppContextualQueryAugmenterFactory.createInstance())
+                .queryAugmenter(ContextualQueryAugmenterFactory.createInstance())
                 .build();
     }
 

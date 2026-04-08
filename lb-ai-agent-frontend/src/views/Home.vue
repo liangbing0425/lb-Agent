@@ -9,9 +9,9 @@
     </div>
     
     <div class="apps-container">
-      <div class="app-card" @click="navigateTo('/love-master')">
+      <div class="app-card" @click="navigateTo('/chatIndex')">
         <div class="card-glow"></div>
-        <div class="app-icon love-icon">
+        <div class="app-icon ai-icon">
           <img 
             src="@/assets/master.jpg" 
             alt="Agent" 
@@ -257,7 +257,7 @@ const navigateTo = (path) => {
   z-index: 1;
 }
 
-.love-icon {
+.ai-icon {
   background: linear-gradient(135deg, #ff007a, #ff5722);
   box-shadow: 0 0 20px rgba(255, 0, 122, 0.5);
 }
