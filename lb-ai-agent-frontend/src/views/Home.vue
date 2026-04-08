@@ -9,23 +9,45 @@
     </div>
     
     <div class="apps-container">
-      <div class="app-card" @click="navigateTo('/chatIndex')">
+      <div class="login-card">
         <div class="card-glow"></div>
-        <div class="app-icon ai-icon">
-          <img 
-            src="@/assets/master.jpg" 
-            alt="Agent" 
-            style="width: 100%; height: auto; display: block;" 
-          />
+
+        <div class="mode-toggle">
+          <button :class="['mode-btn', { active: mode === 'guest' }]" @click="setMode('guest')">游客</button>
+          <button :class="['mode-btn', { active: mode === 'user' }]" @click="setMode('user')">用户</button>
         </div>
-        <div class="app-info">
-          <div class="app-title">LLM</div>
-          <div class="app-desc">Chat GGG：和我聊聊？</div>
+
+        <div v-if="mode === 'guest'" class="guest-view">
+          <p class="guest-desc">游客身份体验，无需注册或登录<br/>临时对话，不会留下痕迹</p>
+
+          <!-- 三球物理碰撞动画（位于按钮上方） -->
+          <div class="balls-wrapper" aria-hidden="true">
+            <canvas ref="ballsCanvas" class="balls-canvas" aria-hidden="true"></canvas>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="primary-btn" @click="guestEnter">立即体验</button>
+            <button type="button" class="ghost-btn" @click="setMode('user')">去登录</button>
+          </div>
         </div>
-        <div class="app-button">
-          <span class="btn-text">立即体验</span>
-          <span class="btn-icon">→</span>
-        </div>
+
+        <form v-else class="login-form" @submit.prevent="handleLogin">
+          <div class="form-row">
+            <label>账号</label>
+            <input v-model="username" placeholder="输入账号" />
+          </div>
+          <div class="form-row">
+            <label>密码</label>
+            <input type="password" v-model="password" placeholder="输入密码" />
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="ghost-btn" @click="setMode('guest')">返回游客</button>
+            <button type="submit" class="primary-btn">用户登录</button>
+          </div>
+
+          <div v-if="error" class="error-msg">{{ error }}</div>
+        </form>
       </div>
     </div>
     
@@ -40,6 +62,7 @@
 </template>
 
 <script setup>
+import { ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useHead } from '@vueuse/head'
 import AppFooter from '../components/AppFooter.vue'
@@ -61,11 +84,192 @@ useHead({
 
 const router = useRouter()
 
-const navigateTo = (path) => {
-  router.push(path)
+// 登录表单状态
+const username = ref('')
+const password = ref('')
+const error = ref('')
+const mode = ref('guest') // 默认游客界面
+
+const setMode = (m) => {
+  mode.value = m
+  error.value = ''
 }
+
+const guestEnter = () => {
+  // 以游客身份进入聊天页面，可通过 query 或 localStorage 标记
+  router.push({ path: '/chatIndex', query: { mode: 'guest' } })
+}
+
+const handleLogin = () => {
+  error.value = ''
+  if (!username.value.trim() || !password.value.trim()) {
+    error.value = '请输入用户名和密码'
+    return
+  }
+  // 模拟登录：保存用户名并跳转（真实项目应调用后端接口）
+  localStorage.setItem('username', username.value.trim())
+  router.push({ path: '/chatIndex', query: { user: username.value.trim() } })
+}
+
+// ------------------ Canvas 三球物理碰撞动画 ------------------
+const ballsCanvas = ref(null)
+let rafId = null
+let ctx = null
+let balls = []
+let lastT = 0
+const DPR = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+
+function createBalls(w, h) {
+  balls = []
+  const colors = ['#00f0ff', '#ff00d4', '#9000ff']
+  for (let i = 0; i < 3; i++) {
+    const r = Math.min(20, Math.max(12, Math.min(h * 0.18, 22)))
+    const x = Math.random() * (w - 2 * r) + r
+    const y = Math.random() * (h - 2 * r) + r
+  // 增加初始速度范围，单位为 px/s，运动会更快
+  balls.push({ x, y, vx: (Math.random() * 400 - 200), vy: (Math.random() * 400 - 200), r, color: colors[i] })
+  }
+  // 简单分离重叠初始位置
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i]
+      const b = balls[j]
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const d = Math.hypot(dx, dy) || 1
+      const minD = a.r + b.r
+      if (d < minD) {
+        const overlap = (minD - d) / 2
+        const nx = dx / d
+        const ny = dy / d
+        a.x -= nx * overlap
+        a.y -= ny * overlap
+        b.x += nx * overlap
+        b.y += ny * overlap
+      }
+    }
+  }
+}
+
+function initCanvas() {
+  const canvas = ballsCanvas.value
+  if (!canvas) return
+  const rect = canvas.getBoundingClientRect()
+  canvas.width = Math.round(rect.width * DPR)
+  canvas.height = Math.round(rect.height * DPR)
+  canvas.style.width = rect.width + 'px'
+  canvas.style.height = rect.height + 'px'
+  ctx = canvas.getContext('2d')
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+  createBalls(rect.width, rect.height)
+}
+
+function resolveCollision(a, b) {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  let dist = Math.hypot(dx, dy) || 1
+  const overlap = a.r + b.r - dist
+  if (overlap > 0) {
+    const nx = dx / dist
+    const ny = dy / dist
+    const sep = overlap / 2
+    a.x -= nx * sep
+    a.y -= ny * sep
+    b.x += nx * sep
+    b.y += ny * sep
+    const dvx = a.vx - b.vx
+    const dvy = a.vy - b.vy
+    const vn = dvx * nx + dvy * ny
+    if (vn > 0) return
+    const impulse = -vn // equal mass, simplified
+    a.vx += impulse * nx
+    a.vy += impulse * ny
+    b.vx -= impulse * nx
+    b.vy -= impulse * ny
+  }
+}
+
+function update(dt, w, h) {
+  for (const b of balls) {
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    if (b.x - b.r < 0) { b.x = b.r; b.vx = -b.vx }
+    if (b.x + b.r > w) { b.x = w - b.r; b.vx = -b.vx }
+    if (b.y - b.r < 0) { b.y = b.r; b.vy = -b.vy }
+    if (b.y + b.r > h) { b.y = h - b.r; b.vy = -b.vy }
+    b.vx *= 0.999
+    b.vy *= 0.999
+  }
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      resolveCollision(balls[i], balls[j])
+    }
+  }
+}
+
+function draw() {
+  if (!ctx || !ballsCanvas.value) return
+  const rect = ballsCanvas.value.getBoundingClientRect()
+  ctx.clearRect(0, 0, rect.width, rect.height)
+  for (const b of balls) {
+    ctx.beginPath()
+    ctx.fillStyle = b.color
+    ctx.shadowColor = b.color
+    ctx.shadowBlur = 12
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+  }
+}
+
+function step(t) {
+  if (!ballsCanvas.value) return
+  if (!lastT) lastT = t
+  const dt = Math.min(0.03, (t - lastT) / 1000)
+  lastT = t
+  const rect = ballsCanvas.value.getBoundingClientRect()
+  update(dt, rect.width, rect.height)
+  draw()
+  rafId = requestAnimationFrame(step)
+}
+
+function startAnimation() {
+  stopAnimation()
+  nextTick(() => {
+    initCanvas()
+    lastT = 0
+    rafId = requestAnimationFrame(step)
+  })
+}
+
+function stopAnimation() {
+  if (rafId) cancelAnimationFrame(rafId)
+  rafId = null
+}
+
+function handleResize() {
+  if (!ballsCanvas.value) return
+  initCanvas()
+}
+
+watch(mode, (m) => {
+  if (m === 'guest') startAnimation()
+  else stopAnimation()
+})
+
+onMounted(() => {
+  if (mode.value === 'guest') startAnimation()
+  window.addEventListener('resize', handleResize)
+})
+
+onBeforeUnmount(() => {
+  stopAnimation()
+  window.removeEventListener('resize', handleResize)
+})
 </script>
-.
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700&display=swap');
 
@@ -207,7 +411,6 @@ const navigateTo = (path) => {
   box-shadow: 
     0 8px 32px rgba(0, 240, 255, 0.2),
     inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  padding: 30px;
   cursor: pointer;
   transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   display: flex;
@@ -335,6 +538,242 @@ const navigateTo = (path) => {
 
 .app-button:hover .btn-icon {
   transform: translateX(4px);
+}
+
+/* 登录卡片样式 */
+.login-card {
+  width: 420px;
+  height: 300px;
+  background-color: rgba(12, 18, 35, 0.75);
+  backdrop-filter: blur(12px);
+  border-radius: 14px;
+  padding: 60px 28px 28px 28px;
+  position: relative;
+  box-shadow: 0 12px 40px rgba(0, 178, 255, 0.12), inset 0 0 0 1px rgba(255,255,255,0.03);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.login-sub {
+  color: rgba(255,255,255,0.65);
+  font-size: 0.9rem;
+}
+
+/* 模式切换按钮（位于卡片左上角） */
+.mode-toggle {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.mode-btn {
+  background: rgba(255,255,255,0.03);
+  color: rgba(255,255,255,0.7);
+  border: 1px solid rgba(0,240,255,0.06);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  background: linear-gradient(90deg, rgba(0,136,255,0.18), rgba(0,178,255,0.12));
+  color: var(--cyber-light);
+  box-shadow: 0 6px 20px rgba(0,178,255,0.08);
+  border-color: #003366; /* 深蓝色边框 */
+}
+
+/* 登录卡片中按钮在获得焦点/选中/按下时的深蓝色边框 */
+.login-card .mode-btn:focus,
+.login-card .mode-btn:focus-visible,
+.login-card .mode-btn:active,
+.login-card .ghost-btn:focus,
+.login-card .ghost-btn:focus-visible,
+.login-card .ghost-btn:active,
+.login-card .primary-btn:focus,
+.login-card .primary-btn:focus-visible,
+.login-card .primary-btn:active {
+  outline: none;
+  border-color: #003366 !important;
+  box-shadow: 0 8px 24px rgba(0,51,102,0.14);
+}
+
+/* 给 primary 按钮在 focus 时显示细边框（primary 默认无边框） */
+.login-card .primary-btn:focus,
+.login-card .primary-btn:focus-visible {
+  border: 1px solid #003366;
+}
+
+.guest-view .guest-desc {
+  color: rgba(255,255,255,0.78);
+  text-align: center;
+}
+
+/* 三球动画画布区域 */
+.balls-wrapper {
+  width: 100%;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  pointer-events: none; /* 不阻挡交互 */
+}
+.balls-canvas {
+  width: 100%;
+  height: 120px;
+  border-radius: 8px;
+  background: transparent;
+  display: block;
+}
+
+.login-form {
+  width: 100%;
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+
+.form-row label {
+  color: rgba(255,255,255,0.7);
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+}
+
+  /* 火柴人奔跑动画样式 */
+  .runner-container {
+    width: 100%;
+    height: 64px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    margin: 6px 0 12px;
+  }
+
+  .runner-svg {
+    width: 100%;
+    height: 64px;
+    display: block;
+  }
+
+  .runner-group {
+    /* 从左到大幅超出右侧，再往回来 */
+    transform: translateX(-20%);
+    animation: run 3s linear infinite alternate;
+  }
+
+  .runner-group .head,
+  .runner-group .torso,
+  .runner-group .arm,
+  .runner-group .leg {
+    stroke: rgba(230,249,255,0.95);
+  }
+
+  /* 肢体摆动，使用 transform-box/fill-box 以便在 SVG 中旋转
+     为保证手脚与身体贴合，分别为臂和腿设置正确的 pivot（关节）坐标 */
+  .runner-group .arm,
+  .runner-group .leg {
+    transform-box: fill-box;
+  }
+
+  /* 手臂绕肩部（20,22）旋转 */
+  .runner-group .arm {
+    transform-origin: 20px 22px;
+  }
+  .runner-group .arm-front {
+    animation: armSwing 0.28s linear infinite alternate;
+  }
+  .runner-group .arm-back {
+    animation: armSwingBack 0.28s linear infinite alternate;
+    /* 同样绕肩部 */
+    transform-origin: 20px 22px;
+  }
+
+  /* 腿绕髋部/躯干底部（20,34）旋转 */
+  .runner-group .leg {
+    transform-origin: 20px 34px;
+  }
+  .runner-group .leg-front {
+    animation: legSwing 0.28s linear infinite alternate;
+  }
+  .runner-group .leg-back {
+    animation: legSwingBack 0.28s linear infinite alternate;
+  }
+
+  @keyframes run {
+    from { transform: translateX(-15%); }
+    to { transform: translateX(115%); }
+  }
+
+  @keyframes armSwing {
+    from { transform: rotate(-20deg); }
+    to { transform: rotate(30deg); }
+  }
+  @keyframes armSwingBack {
+    from { transform: rotate(25deg); }
+    to { transform: rotate(-20deg); }
+  }
+  @keyframes legSwing {
+    from { transform: rotate(-30deg); }
+    to { transform: rotate(30deg); }
+  }
+  @keyframes legSwingBack {
+    from { transform: rotate(28deg); }
+    to { transform: rotate(-28deg); }
+  }
+
+.form-row input {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(0,240,255,0.08);
+  color: white;
+  padding: 10px 12px;
+  border-radius: 8px;
+  outline: none;
+  transition: box-shadow 0.18s, border-color 0.18s;
+}
+
+.form-row input:focus {
+  box-shadow: 0 0 18px rgba(0,178,255,0.08);
+  border-color: rgba(0,240,255,0.35);
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.ghost-btn {
+  background: transparent;
+  color: var(--neon-blue);
+  border: 1px solid rgba(0,240,255,0.18);
+  padding: 10px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: linear-gradient(90deg, #0088ff, #00b2ff);
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.error-msg {
+  color: #ff6b6b;
+  text-align: center;
+  margin-top: 12px;
 }
 
 /* 背景圆圈动画 */
