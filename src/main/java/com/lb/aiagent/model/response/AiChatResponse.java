@@ -15,7 +15,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ChatResponse {
+public class AiChatResponse {
     
     /**
      * 响应类型
@@ -26,7 +26,15 @@ public class ChatResponse {
          */
         TEXT,
         /**
-         * 文档引用（流结束时返回）
+         * 工具调用
+         */
+        TOOL_CALL,
+        /**
+         * 推理
+         */
+        REASONING,
+        /**
+         * 文档引用
          */
         DOC_REFERENCES
     }
@@ -37,7 +45,7 @@ public class ChatResponse {
     private Type type;
     
     /**
-     * 文本内容（type=TEXT 时有效）
+     * 文本内容
      */
     private String text;
     
@@ -73,9 +81,29 @@ public class ChatResponse {
     /**
      * 创建文本类型的响应
      */
-    public static ChatResponse text(String text) {
-        return ChatResponse.builder()
+    public static AiChatResponse text(String text) {
+        return AiChatResponse.builder()
                 .type(Type.TEXT)
+                .text(text)
+                .build();
+    }
+
+    /**
+     * 创建推理类型的响应
+     */
+    public static AiChatResponse reasoning(String text) {
+        return AiChatResponse.builder()
+                .type(Type.REASONING)
+                .text(text)
+                .build();
+    }
+
+    /**
+     * 创建工具调用类型的响应
+     */
+    public static AiChatResponse toolCall(String text) {
+        return AiChatResponse.builder()
+                .type(Type.TOOL_CALL)
                 .text(text)
                 .build();
     }
@@ -83,8 +111,8 @@ public class ChatResponse {
     /**
      * 创建文档引用类型的响应
      */
-    public static ChatResponse docReferences(List<DocumentInfo> documents) {
-        return ChatResponse.builder()
+    public static AiChatResponse docReferences(List<DocumentInfo> documents) {
+        return AiChatResponse.builder()
                 .type(Type.DOC_REFERENCES)
                 .documents(documents)
                 .build();

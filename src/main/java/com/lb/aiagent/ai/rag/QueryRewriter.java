@@ -38,7 +38,7 @@ public class QueryRewriter {
         this.queryTransformer = RewriteQueryTransformer.builder()
                 .chatClientBuilder(builder)
                 .promptTemplate(promptTemplate) // 注入自定义模板
-                .targetSearchSystem("搜索引擎") // 【关键修改】指定 {target} 的值
+                .targetSearchSystem("用户想要做什么") // 【关键修改】指定 {target} 的值
                 .build();
     }
 

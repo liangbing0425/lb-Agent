@@ -19,15 +19,6 @@ const routes = [
       description: 'AI恋爱大师是AI超级智能体应用平台的专业情感顾问，帮你解答各种恋爱问题，提供情感建议'
     }
   },
-  {
-    path: '/super-agent',
-    name: 'SuperAgent',
-    component: () => import('../views/SuperAgent.vue'),
-    meta: {
-      title: 'AI超级智能体 - AI超级智能体应用平台',
-      description: 'AI超级智能体是AI超级智能体应用平台的全能助手，能解答各类专业问题，提供精准建议和解决方案'
-    }
-  }
 ]
 
 const router = createRouter({

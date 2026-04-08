@@ -3,8 +3,10 @@ package com.lb.aiagent.ai.agent;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 //import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.ollama.api.OllamaOptions;
 import com.lb.aiagent.model.constant.AgentState;
+import com.lb.aiagent.model.response.AiChatResponse;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +14,6 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingManager;
@@ -34,7 +35,7 @@ public class ToolCallAgent extends ReActAgent {
     private final ToolCallback[] availableTools;
 
     // 保存工具调用信息的响应结果（要调用那些工具）
-    private ChatResponse toolCallChatResponse;
+    private ChatResponse toolCallAiChatResponse;
 
     // 工具调用管理者
     private final ToolCallingManager toolCallingManager;
@@ -49,8 +50,10 @@ public class ToolCallAgent extends ReActAgent {
         // 禁用 Spring AI 内置的工具调用机制，自己维护选项和消息上下文
         // 使用DashScopeChatOptions作为聊天选项
         // this.chatOptions = new DashScopeChatOptions();
-        // 使用OllamaOptions作为聊天选项
-        this.chatOptions = new OllamaOptions();
+        // 使用OllamaOptions作为聊天选项，禁用内部工具自动执行（ReAct模式）
+        this.chatOptions = new OllamaOptions().builder()
+                .internalToolExecutionEnabled(false)  // 禁用自动执行工具，只返回工具调用信息
+                .build();
     }
 
     /**
@@ -71,28 +74,29 @@ public class ToolCallAgent extends ReActAgent {
         try {
             ChatResponse chatResponse = getChatClient().prompt(prompt)
                     .system(getSystemPrompt())
-                    .tools(availableTools)
+                    .toolCallbacks(availableTools)
                     .call()
                     .chatResponse();
-            // 记录响应，用于等下 Act
-            this.toolCallChatResponse = chatResponse;
+            // 记录响应，用于稍后的 Act
+            this.toolCallAiChatResponse = chatResponse;
             // 3、解析工具调用结果，获取要调用的工具
             // 助手消息
             AssistantMessage assistantMessage = chatResponse.getResult().getOutput();
+            emitToFlux(AiChatResponse.text(assistantMessage.getText()));
             // 获取要调用的工具列表
             List<AssistantMessage.ToolCall> toolCallList = assistantMessage.getToolCalls();
-            // 输出提示信息
-            String result = assistantMessage.getText();
-            log.info(getName() + "的思考：" + result);
             log.info(getName() + "选择了 " + toolCallList.size() + " 个工具来使用");
-            String toolCallInfo = toolCallList.stream()
-                    .map(toolCall -> String.format("工具名称：%s，参数：%s", toolCall.name(), toolCall.arguments()))
-                    .collect(Collectors.joining("\n"));
-            log.info(toolCallInfo);
+            if (!toolCallList.isEmpty()) {
+                String toolCallInfo = toolCallList.stream()
+                        .map(toolCall -> String.format("工具调用：%s，参数：%s", toolCall.name(), toolCall.arguments()))
+                        .collect(Collectors.joining("\n"));
+                emitToFlux(AiChatResponse.toolCall(toolCallInfo));
+            }
             // 如果不需要调用工具，返回 false
             if (toolCallList.isEmpty()) {
                 // 只有不调用工具时，才需要手动记录助手消息
                 getMessageList().add(assistantMessage);
+                setState(AgentState.FINISHED);
                 return false;
             } else {
                 // 需要调用工具时，无需记录助手消息，因为调用工具时会自动记录
@@ -112,12 +116,12 @@ public class ToolCallAgent extends ReActAgent {
      */
     @Override
     public String act() {
-        if (!toolCallChatResponse.hasToolCalls()) {
+        if (!toolCallAiChatResponse.hasToolCalls()) {
             return "没有工具需要调用";
         }
         // 调用工具
         Prompt prompt = new Prompt(getMessageList(), this.chatOptions);
-        ToolExecutionResult toolExecutionResult = toolCallingManager.executeToolCalls(prompt, toolCallChatResponse);
+        ToolExecutionResult toolExecutionResult = toolCallingManager.executeToolCalls(prompt, toolCallAiChatResponse);
         // 记录消息上下文，conversationHistory 已经包含了助手消息和工具调用返回的结果
         setMessageList(toolExecutionResult.conversationHistory());
         ToolResponseMessage toolResponseMessage = (ToolResponseMessage) CollUtil.getLast(toolExecutionResult.conversationHistory());

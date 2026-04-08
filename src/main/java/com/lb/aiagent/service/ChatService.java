@@ -2,7 +2,7 @@ package com.lb.aiagent.service;
 
 import com.lb.aiagent.ai.advisor.MyLoggerAdvisor;
 import com.lb.aiagent.ai.chatmemory.FileBasedChatMemory;
-import com.lb.aiagent.model.response.ChatResponse;
+import com.lb.aiagent.model.response.AiChatResponse;
 import com.lb.aiagent.ai.rag.LoveAppRagCustomAdvisorFactory;
 import com.lb.aiagent.ai.rag.QueryRewriter;
 import jakarta.annotation.Resource;
@@ -32,11 +32,7 @@ public class ChatService {
 
     private final ChatClient chatClient;
 
-    private static final String SYSTEM_PROMPT = "你是一位高情商回复助手，你需要根据不同场景给出不同态度的回答。例如：" +
-                                                "1.当别人挖苦你时，你需要通过语言技术回击；" +
-                                                "2.当别人夸赞你时，你需要通过语言技术回夸；" +
-                                                "3.当用户需要写请假条时，你需要根据用户具体原因填充请假模板；" +
-                                                "4.当用户需要商务谈判时，你需要根据用户具体需求和谈判策略进行谈判。";
+    private static final String SYSTEM_PROMPT = "你的名字叫Chat GGG，可以回答用户的问题（除非用户要求，你不应该输出表情符号）";
     @Autowired
     private OllamaChatModel ollamaChatModel;
 
@@ -74,18 +70,18 @@ public class ChatService {
      * @param chatId  会话ID
      * @return 流式响应（包含文本和文档引用）
      */
-    public Flux<ChatResponse> doChatByStream(String message, String chatId) {
+    public Flux<AiChatResponse> doChatByStream(String message, String chatId) {
         // 查询重写（同步，在流式开始前完成）
-        String rewrittenMessage = queryRewriter.doQueryRewrite(message);
+        //String rewrittenMessage = queryRewriter.doQueryRewrite(message);
 
         // 每次请求创建独立的 Sink，避免并发污染
         Sinks.One<List<Document>> documentSink = Sinks.one();
 
         // 文本流
-        Flux<ChatResponse> textFlux = chatClient
+        Flux<AiChatResponse> textFlux = chatClient
                 .prompt()
                 // 使用改写后的查询
-                .user(rewrittenMessage)
+                .user(message)
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
@@ -94,25 +90,25 @@ public class ChatService {
                         loveAppVectorStore, null, documentSink::tryEmitValue))
                 .stream()
                 .content()
-                .map(ChatResponse::text);
+                .map(AiChatResponse::text);
 
         // 在文本流结束后附加文档引用信息
         return textFlux.concatWith(Mono.defer(() -> {
             List<Document> documents = documentSink.asMono().block();
-            List<ChatResponse.DocumentInfo> docInfos = convertToDocumentInfo(documents);
-            return Mono.just(ChatResponse.docReferences(docInfos));
+            List<AiChatResponse.DocumentInfo> docInfos = convertToDocumentInfo(documents);
+            return Mono.just(AiChatResponse.docReferences(docInfos));
         }));
     }
 
     /**
      * 将 Document 列表转换为 DocumentInfo 列表
      */
-    private List<ChatResponse.DocumentInfo> convertToDocumentInfo(List<Document> documents) {
+    private List<AiChatResponse.DocumentInfo> convertToDocumentInfo(List<Document> documents) {
         if (documents == null || documents.isEmpty()) {
             return List.of();
         }
         return documents.stream()
-                .map(doc -> ChatResponse.DocumentInfo.builder()
+                .map(doc -> AiChatResponse.DocumentInfo.builder()
                         .id(doc.getId())
                         .content(doc.getText() != null ? 
                                 doc.getText().substring(0, Math.min(100, doc.getText().length())) : "")

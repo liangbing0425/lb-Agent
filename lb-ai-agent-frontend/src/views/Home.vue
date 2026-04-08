@@ -27,19 +27,6 @@
           <span class="btn-icon">→</span>
         </div>
       </div>
-      
-      <div class="app-card" @click="navigateTo('/super-agent')">
-        <div class="card-glow"></div>
-        <div class="app-icon robot-icon">🤖</div>
-        <div class="app-info">
-          <div class="app-title">Agent</div>
-          <div class="app-desc">Chat GGG：收到！马上去做</div>
-        </div>
-        <div class="app-button">
-          <span class="btn-text">立即体验</span>
-          <span class="btn-icon">→</span>
-        </div>
-      </div>
     </div>
     
     <div class="cyber-circles">

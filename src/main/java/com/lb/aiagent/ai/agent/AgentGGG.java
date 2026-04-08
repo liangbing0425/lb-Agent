@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
  * AI 超级智能体（拥有自主规划能力，可以直接使用）
  */
 @Component
-public class Manus extends ToolCallAgent {
+public class AgentGGG extends ToolCallAgent {
 
-    public Manus(ToolCallback[] allTools, ChatModel ollamaChatModel) {
+    public AgentGGG(ToolCallback[] allTools, ChatModel ollamaChatModel) {
         super(allTools);
-        this.setName("Manus");
+        this.setName("AgentGGG");
         String SYSTEM_PROMPT = """
-                You are Manus, an all-capable AI assistant, aimed at solving any task presented by the user.
+                You are Chat GGG, an all-capable AI assistant, aimed at solving any task presented by the user.
                 You have various tools at your disposal that you can call upon to efficiently complete complex requests.
                 """;
         this.setSystemPrompt(SYSTEM_PROMPT);

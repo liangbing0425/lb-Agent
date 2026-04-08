@@ -8,7 +8,7 @@
              class="message ai-message"
              :class="[msg.type]">
           <div class="avatar ai-avatar">
-            <AiAvatarFallback :type="aiType" />
+            <AiAvatarFallback/>
           </div>
           <div class="message-body">
             <div class="message-bubble">
@@ -21,8 +21,15 @@
                 <span v-else-if="msg.isThinking && msg.isPaused" class="paused-text">
                   本次回答已暂停
                 </span>
-                <!-- 实际内容 -->
-                <span v-else>{{ msg.content }}</span>
+                <template v-else>
+                  <template v-if="msg.contentSegments && msg.contentSegments.length">
+                    <template v-for="(seg, si) in msg.contentSegments" :key="si">
+                      <span v-if="seg.type === 'TOOL_CALL'" class="tool-call">{{ seg.text }}</span>
+                      <span v-else class="text-seg">{{ seg.text }}</span>
+                    </template>
+                  </template>
+                  <span v-else>{{ msg.content }}</span>
+                </template>
                 <!-- 打字光标 -->
                 <span v-if="connectionStatus === 'connecting' && index === messages.length - 1 && !msg.isThinking" class="typing-indicator">▋</span>
               </div>
@@ -31,7 +38,7 @@
             <div v-if="!msg.isUser && (msg.isPaused || !msg.isThinking)" class="message-actions">
               <div class="tooltip-wrapper">
                 <button
-                  @click="copyMessage(msg.content)"
+                  @click="copyMessage(getMessageText(msg))"
                   class="action-btn copy-btn"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -76,7 +83,7 @@
             <div class="message-actions user-actions">
               <div class="tooltip-wrapper">
                 <button 
-                  @click="copyMessage(msg.content)" 
+                  @click="copyMessage(getMessageText(msg))" 
                   class="action-btn copy-btn"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -123,6 +130,25 @@
             placeholder="期待您的问题，shift+enter换行"
             class="input-box"
           ></textarea>
+          <!-- 模式选择器：放在输入框内部左下角 -->
+          <div class="mode-selector">
+            <div class="custom-select" @click="toggleModeDropdown">
+              <span class="selected-text">{{ modeOptions[chatMode] }}</span>
+              <span class="dropdown-icon" :class="{ 'rotated': isModeDropdownOpen }">›</span>
+            </div>
+            <div class="dropdown-menu" v-if="isModeDropdownOpen">
+              <div 
+                class="dropdown-item" 
+                v-for="(label, value) in modeOptions" 
+                :key="value"
+                :class="{ 'selected': chatMode === value }"
+                @click="selectMode(value)"
+              >
+                <span class="checkmark">{{ chatMode === value ? '✔' : '' }}</span>
+                <span class="dropdown-label">{{ label }}</span>
+              </div>
+            </div>
+          </div>
           <button 
             @click="sendMessage" 
             class="send-button"
@@ -160,31 +186,31 @@ const props = defineProps({
     type: String,
     default: 'disconnected'
   },
-  aiType: {
+  // 当前聊天模式：ask | agent
+  chatMode: {
     type: String,
-    default: 'default'
+    default: 'ask'
   }
 })
 
-const emit = defineEmits(['send-message', 'stop-generation'])
+const emit = defineEmits(['send-message', 'stop-generation', 'mode-change'])
 
 const inputMessage = ref('')
 const messagesContainer = ref(null)
 const textareaRef = ref(null)
 const isAtBottom = ref(true)
-
-// 根据AI类型选择不同头像
-const aiAvatar = computed(() => {
-  return props.aiType === 'love'
-    ? '/ai-love-avatar.png'  // 恋爱大师头像
-    : '/ai-super-avatar.png' // 超级智能体头像
-})
+const isModeDropdownOpen = ref(false)
+const modeOptions = {
+  ask: 'Ask',
+  agent: 'Agent'
+}
 
 // 检测是否有暂停且有内容的AI消息
 const hasPausedWithContent = computed(() => {
   for (let i = props.messages.length - 1; i >= 0; i--) {
     const msg = props.messages[i]
-    if (!msg.isUser && msg.isPaused && !msg.isThinking && msg.content) {
+    const hasContent = (msg.content && String(msg.content).trim()) || (msg.contentSegments && msg.contentSegments.some(s => s.text && String(s.text).trim()))
+    if (!msg.isUser && msg.isPaused && !msg.isThinking && hasContent) {
       return true
     }
   }
@@ -226,6 +252,26 @@ const sendMessage = () => {
       textareaRef.value.style.height = '120px'
     }
   }
+}
+
+// 模式下拉控制
+const toggleModeDropdown = (e) => {
+  isModeDropdownOpen.value = !isModeDropdownOpen.value
+}
+
+const selectMode = (value) => {
+  isModeDropdownOpen.value = false
+  // 向父组件通知模式变更
+  emit('mode-change', value)
+}
+
+// 获取消息纯文本（合并 contentSegments 或回退到 content 字段）
+const getMessageText = (msg) => {
+  if (!msg) return ''
+  if (msg.contentSegments && msg.contentSegments.length) {
+    return msg.contentSegments.map(s => s.text).join('')
+  }
+  return msg.content || ''
 }
 
 // 复制消息内容
@@ -308,7 +354,7 @@ watch(() => props.messages.length, () => {
   scrollToBottom()
 })
 
-watch(() => props.messages.map(m => m.content).join(''), () => {
+watch(() => props.messages.map(m => (m.content || '') + (m.contentSegments ? m.contentSegments.map(s => s.text).join('') : '')).join(''), () => {
   scrollToBottom()
 })
 
@@ -390,6 +436,7 @@ onUnmounted(() => {
   z-index: 15;
   transition: all 0.2s ease;
   backdrop-filter: blur(4px);
+  outline: none; /* 移除点击/聚焦时的默认白色边框 */
 }
 
 .scroll-to-bottom-btn:hover {
@@ -539,8 +586,8 @@ onUnmounted(() => {
   width: 100%;
   border: 1px solid #3a3a3a;
   border-radius: 20px;
-  padding: 10px 16px;
-  padding-right: 50px;
+  /* 上 10px 右留给发送按钮 50px 下留给模式选择器 48px 左 16px */
+  padding: 10px 50px 48px 16px;
   font-size: 16px;
   resize: none;
   min-height: 120px;
@@ -720,6 +767,24 @@ onUnmounted(() => {
   opacity: 0.7;
 }
 
+/* 内联工具调用样式*/
+.tool-call {
+  background-color: #000; /* 黑色背景 */
+  color: #fff;
+  font-size: 12px; /* 较小的字体 */
+  font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  padding: 6px 8px;
+  border-radius: 6px;
+  display: block;
+  margin: 4px 0;
+  white-space: pre-wrap; /* 保留换行 */
+}
+
+/* 普通文本段落也保留换行 */
+.text-seg {
+  white-space: pre-wrap;
+}
+
 /* 连续消息气泡样式 */
 .ai-message + .ai-message {
   margin-top: 4px;
@@ -736,7 +801,7 @@ onUnmounted(() => {
 /* AI消息操作栏样式 */
 .message-actions {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin-top: 4px;
   padding-left: 4px;
 }
@@ -745,7 +810,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 1px;
+  padding: 4px 4px;
   background-color: #1a1a1a;
   border: none;
   border-radius: 4px;
@@ -814,12 +879,11 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   padding: 4px 4px;
-  background-color: #e6f7ff;
-  border: 1px solid #91d5ff;
+  background-color: #1a1a1a;
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.2s;
-  color: #0050b3;
+  color: #e1e1e1;
   font-size: 12px;
   font-weight: 500;
   outline: none;
@@ -827,9 +891,9 @@ onUnmounted(() => {
 }
 
 .source-btn:hover {
-  background-color: #bae7ff;
-  border-color: #69c0ff;
-  color: #0050b3;
+  background-color: #bdbdbd;
+  border-color: #757575;
+  color: #212121;
 }
 
 /* 源下拉框 */
@@ -911,6 +975,79 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: 8px;
   padding-right: 4px;
+}
+
+/* 左下角模式选择器样式 */
+.mode-selector {
+  position: absolute;
+  left: 12px;
+  bottom: 18px;
+  z-index: 120;
+}
+
+.mode-selector .custom-select {
+  background-color: #333;
+  color: #fff;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-selector .dropdown-menu {
+  position: absolute;
+  left: 0;
+  background-color: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  white-space: nowrap;
+}
+
+.mode-selector .dropdown-item {
+  padding: 0px 22px 2px 6px;
+  width: auto;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+}
+
+.mode-selector .dropdown-item.selected {
+  background-color: #4a4a4a;
+  color: #fff;
+}
+
+.mode-selector .checkmark {
+  width: 8px;
+  flex: 0 0 18px;
+  text-align: center;
+  color: #fff; /* 选中符号颜色为绿色 */
+  font-weight: 600;
+}
+
+.mode-selector .dropdown-label {
+  flex: 1;
+}
+
+.mode-selector .dropdown-icon {
+  font-size: 14px;
+  color: #888;
+  transform: rotate(-90deg);
+  transition: transform 0.25s ease;
+}
+
+.mode-selector .dropdown-icon.rotated {
+  transform: rotate(90deg);
 }
 
 @keyframes fadeIn {

@@ -33,9 +33,11 @@
           <ChatRoom
             :messages="messages"
             :connection-status="connectionStatus"
-            ai-type="love"
+            :chat-mode="selectedChatMode"
+            :ai-type="selectedChatMode === 'agent' ? 'super' : 'love'"
             @send-message="sendMessage"
             @stop-generation="stopGeneration"
+            @mode-change="handleModeChange"
           />
         </div>
       </div>
@@ -54,7 +56,7 @@ import { useHead } from '@vueuse/head'
 import ChatRoom from '../components/ChatRoom.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
 import AppFooter from '../components/AppFooter.vue'
-import { chatWithLoveApp } from '../api'
+import { chatByAsk, chatByAgent } from '../api'
 
 // 设置页面标题和元数据
 useHead({
@@ -81,6 +83,13 @@ const modelOptions = {
   'qwen3': 'Qwen 3',
   'qwen3.5': 'Qwen 3.5'
 }
+
+// 聊天模式：ask => 普通问答，agent => 智能体对话（使用 chatWithManus）
+const selectedChatMode = ref('ask')
+const modeOptions = {
+  ask: 'Ask',
+  agent: 'Agent'
+}
 let eventSource = null
 
 // 生成随机会话ID
@@ -88,10 +97,12 @@ const generateChatId = () => {
   return 'user_' + Math.random().toString(36).substring(2, 10)
 }
 
-// 添加消息到列表
+// 添加消息到列表（支持 contentSegments：[{type: 'TEXT'|'TOOL_CALL', text: string}]）
 const addMessage = (content, isUser, options = {}) => {
   messages.value.push({
-    content,
+    content: content || '',
+    // 结构化的内容片段，优先使用 segments 渲染；方便区分 TEXT / TOOL_CALL
+    contentSegments: options.contentSegments || [],
     isUser,
     time: new Date().getTime(),
     isThinking: options.isThinking || false,
@@ -128,22 +139,44 @@ const sendMessage = (message) => {
   addMessage('', false, { isThinking: true })
   
   connectionStatus.value = 'connecting'
-  eventSource = chatWithLoveApp(message, chatId.value)
+  // 根据所选模式选择不同的 SSE 接口
+  if (selectedChatMode.value === 'agent') {
+    // 智能体对话（Agent），使用 chatWithManus
+    eventSource = chatByAgent(message)
+  } else {
+    // 普通问答（Ask），使用 chatWithLoveApp（保留 chatId）
+    eventSource = chatByAsk(message, chatId.value)
+  }
   
-  // 监听SSE消息
+  // 监听SSE消息：把流按类型追加为结构化的 contentSegments
   eventSource.onmessage = (event) => {
     const data = event.data
     if (data && data !== '[DONE]') {
       try {
         // 尝试解析 JSON 格式的响应
         const response = JSON.parse(data)
-        
+        console.log('Response:', response)
+        if (aiMessageIndex >= messages.value.length) return
+
         if (response.type === 'TEXT') {
-          // 文本类型 - 更新AI消息内容
-          if (aiMessageIndex < messages.value.length) {
-            messages.value[aiMessageIndex].content += response.text || ''
-            messages.value[aiMessageIndex].isThinking = false
+          // 文本类型 - 追加一个 TEXT 段
+          const text = response.text || ''
+          const seg = { type: 'TEXT', text }
+          // 确保 contentSegments 数组存在
+          if (!messages.value[aiMessageIndex].contentSegments) {
+            messages.value[aiMessageIndex].contentSegments = []
           }
+          messages.value[aiMessageIndex].contentSegments.push(seg)
+          messages.value[aiMessageIndex].isThinking = false
+        } else if (response.type === 'TOOL_CALL') {
+          // 工具调用 - 追加 TOOL_CALL 段
+          const text = response.text || ''
+          const seg = { type: 'TOOL_CALL', text }
+          if (!messages.value[aiMessageIndex].contentSegments) {
+            messages.value[aiMessageIndex].contentSegments = []
+          }
+          messages.value[aiMessageIndex].contentSegments.push(seg)
+          messages.value[aiMessageIndex].isThinking = false
         } else if (response.type === 'DOC_REFERENCES') {
           // 文档引用类型
           const documents = response.documents || []
@@ -155,13 +188,20 @@ const sendMessage = (message) => {
               score: doc.score
             }))
             // 更新到当前AI消息
-            if (aiMessageIndex < messages.value.length) {
-              messages.value[aiMessageIndex].references = references
-            }
+            messages.value[aiMessageIndex].references = references
           }
         }
       } catch (e) {
-
+        // 兼容非 JSON 的流式返回（例如后端直接返回纯文本分片）
+        if (aiMessageIndex < messages.value.length) {
+          const text = data
+          const seg = { type: 'TEXT', text }
+          if (!messages.value[aiMessageIndex].contentSegments) {
+            messages.value[aiMessageIndex].contentSegments = []
+          }
+          messages.value[aiMessageIndex].contentSegments.push(seg)
+          messages.value[aiMessageIndex].isThinking = false
+        }
       }
     }
     
@@ -236,6 +276,13 @@ onMounted(() => {
   // 添加欢迎消息
   addMessage('你好~，我是Chat GGG，如果能解决你的问题，我很开心~', false)
 })
+
+// 处理子组件发来的模式变更事件
+const handleModeChange = (mode) => {
+  if (mode === 'ask' || mode === 'agent') {
+    selectedChatMode.value = mode
+  }
+}
 
 // 组件销毁前关闭SSE连接
 onBeforeUnmount(() => {
