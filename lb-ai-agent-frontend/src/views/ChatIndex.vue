@@ -86,12 +86,13 @@ const router = useRouter()
 const messages = ref([])
 const chatId = ref('')
 const connectionStatus = ref('disconnected')
-const selectedModel = ref('qwen3')
+const selectedModel = ref('qwen3-0.6b')
 const isDropdownOpen = ref(false)
 const chatRoomRef = ref(null)
 const modelOptions = {
-  'qwen3': 'Qwen 3',
-  'qwen3.5': 'Qwen 3.5'
+  'qwen3-0.6b': 'Qwen3-0.6B',
+  'qwen3.5-0.8b': 'Qwen3.5-0.8B',
+  'qwen-plus': 'Qwen-Plus'
 }
 
 // 打开 RAG 配置面板（通过 child component 的 toggleRagConfig）
@@ -163,7 +164,7 @@ const sendMessage = (message) => {
   // 根据所选模式选择不同的 SSE 接口
   if (selectedChatMode.value === 'agent') {
     // 智能体对话（Agent）
-    eventSource = chatByAgent(message)
+    eventSource = chatByAgent(message, selectedModel.value)
   } else {
     // 普通问答（Ask）（保留 chatId）
     // 获取RAG配置
@@ -179,6 +180,7 @@ const sendMessage = (message) => {
     const requestBody = {
       message: message,
       chatId: chatId.value,
+      model: selectedModel.value,
       ragConfig: ragConfig
     }
     

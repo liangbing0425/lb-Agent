@@ -129,8 +129,12 @@ export const chatByAsk = (requestBody) => {
 }
 
 // Agent模式聊天
-export const chatByAgent = (message) => {
-  return connectSSE('/ai/chat/agent/sse', { message })
+export const chatByAgent = (message, model) => {
+  const params = { message }
+  if (model) {
+    params.model = model
+  }
+  return connectSSE('/ai/chat/agent/sse', params)
 }
 
 // 获取历史聊天记录

@@ -10,12 +10,12 @@ spring:
     password: root
   ai:
     # 阿里云DashScope配置
-#     dashscope:
-#       # 需要替换为你自己的 key
-#       api-key:
-#       chat:
-#         options:
-#           model: qwen-plus
+    dashscope:
+      # 需要替换为你自己的 key
+      api-key: sk-your-dashscope-api-key-here
+      chat:
+        options:
+          model: qwen-plus
     # Ollama本地模型配置
     ollama:
       base-url: http://localhost:11434

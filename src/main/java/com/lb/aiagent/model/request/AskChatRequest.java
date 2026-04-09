@@ -1,4 +1,4 @@
-package com.lb.aiagent.model.dto;
+package com.lb.aiagent.model.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -23,6 +23,12 @@ public class AskChatRequest {
      * 会话ID
      */
     private String chatId;
+    
+    /**
+     * 模型名称（可选）
+     * 支持: qwen3-0.6b, qwen3-5.8b, qwen-plus
+     */
+    private String model;
     
     /**
      * RAG配置

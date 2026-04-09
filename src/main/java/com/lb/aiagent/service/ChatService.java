@@ -2,7 +2,7 @@ package com.lb.aiagent.service;
 
 import com.lb.aiagent.ai.advisor.MyLoggerAdvisor;
 import com.lb.aiagent.ai.chatmemory.FileBasedChatMemory;
-import com.lb.aiagent.model.dto.AskChatRequest;
+import com.lb.aiagent.model.request.AskChatRequest;
 import com.lb.aiagent.model.response.AiChatResponse;
 import com.lb.aiagent.ai.rag.RagCustomAdvisorFactory;
 import com.lb.aiagent.ai.rag.QueryRewriter;
@@ -32,49 +32,46 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ChatService {
 
-    private final ChatClient chatClient;
-
     private static final String SYSTEM_PROMPT = "你的名字叫Chat GGG，可以回答用户的问题（除非用户要求，你不应该输出表情符号）";
+    
     @Autowired
     private OllamaChatModel ollamaChatModel;
-
-    /**
-     * 初始化 ChatClient
-     *
-     * @param ollamaChatModel Ollama本地模型（已切换，原dashscopeChatModel已注释）
-     */
-    public ChatService(ChatModel ollamaChatModel) {
-        // 初始化基于文件的对话记忆
-        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
-        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
-//        // 初始化基于内存的对话记忆
-//        MessageWindowChatMemory chatMemory = MessageWindowChatMemory.builder()
-//                .chatMemoryRepository(new InMemoryChatMemoryRepository())
-//                .maxMessages(20)
-//                .build();
-        chatClient = ChatClient.builder(ollamaChatModel)
-                .defaultSystem(SYSTEM_PROMPT)
-                .defaultAdvisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
-                        // 自定义日志 Advisor，可按需开启
-                        new MyLoggerAdvisor()
-//                        // 自定义推理增强 Advisor，可按需开启
-//                       ,new ReReadingAdvisor()
-                )
-                .build();
-    }
+    
+    @Resource(name = "qwen3_06b_chatModel")
+    private ChatModel qwen3_06b_model;
+    
+    @Resource(name = "qwen35_08b_chatModel")
+    private ChatModel qwen35_08b_model;
+    
+    @Resource(name = "dashscope_qwen_plus_chatModel")
+    private ChatModel dashscope_qwen_plus_model;
 
     /**
      * 和 RAG 知识库进行对话（流式版本，带文档引用）
      * 使用 Sinks.One 解决并发请求时文档污染问题
      *
-     * @param request 请求对象，包含消息、会话ID和RAG配置
+     * @param request 请求对象，包含消息、会话ID、RAG配置和模型选择
      * @return 流式响应（包含文本和文档引用）
      */
     public Flux<AiChatResponse> doChatByStream(AskChatRequest request) {
         String message = request.getMessage();
         String chatId = request.getChatId();
+        String modelName = request.getModel();
         AskChatRequest.RagConfig ragConfig = request.getRagConfig();
+        
+        // 根据模型名称选择对应的ChatModel
+        ChatModel selectedModel = selectModel(modelName);
+        
+        // 动态创建 ChatClient
+        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
+        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
+        ChatClient dynamicChatClient = ChatClient.builder(selectedModel)
+                .defaultSystem(SYSTEM_PROMPT)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
+                        new MyLoggerAdvisor()
+                )
+                .build();
         
         // 查询重写
         if (ragConfig.getEnableQueryRewrite() != null && ragConfig.getEnableQueryRewrite()) {
@@ -85,7 +82,7 @@ public class ChatService {
         Sinks.One<List<Document>> documentSink = Sinks.one();
 
         // 文本流
-        Flux<AiChatResponse> textFlux = chatClient
+        Flux<AiChatResponse> textFlux = dynamicChatClient
                 .prompt()
                 .user(message)
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
@@ -109,6 +106,25 @@ public class ChatService {
             List<AiChatResponse.DocumentInfo> docInfos = convertToDocumentInfo(documents);
             return Mono.just(AiChatResponse.docReferences(docInfos));
         }));
+    }
+    
+    /**
+     * 根据模型名称选择对应的ChatModel
+     *
+     * @param modelName 模型名称
+     * @return 对应的ChatModel实例
+     */
+    private ChatModel selectModel(String modelName) {
+        if (modelName == null || modelName.isEmpty()) {
+            return qwen3_06b_model; // 默认使用配置的模型
+        }
+        
+        return switch (modelName) {
+            case "qwen3-0.6b" -> qwen3_06b_model;
+            case "qwen3-5.8b", "qwen3.5-0.8b" -> qwen35_08b_model;
+            case "qwen-plus" -> dashscope_qwen_plus_model;
+            default -> qwen3_06b_model; // 默认模型
+        };
     }
 
     /**
@@ -162,7 +178,18 @@ public class ChatService {
      * @return
      */
     public String doChatWithTools(String message, String chatId) {
-        org.springframework.ai.chat.model.ChatResponse chatResponse = chatClient
+        // 初始化基于文件的对话记忆
+        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
+        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
+        ChatClient dynamicChatClient = ChatClient.builder(ollamaChatModel)
+                .defaultSystem(SYSTEM_PROMPT)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
+                        new MyLoggerAdvisor()
+                )
+                .build();
+        
+        org.springframework.ai.chat.model.ChatResponse chatResponse = dynamicChatClient
                 .prompt()
                 .user(message)
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
@@ -189,7 +216,18 @@ public class ChatService {
      * @return
      */
     public String doChatWithMcp(String message, String chatId) {
-        org.springframework.ai.chat.model.ChatResponse chatResponse = chatClient
+        // 初始化基于文件的对话记忆
+        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
+        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
+        ChatClient dynamicChatClient = ChatClient.builder(ollamaChatModel)
+                .defaultSystem(SYSTEM_PROMPT)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory).build(),
+                        new MyLoggerAdvisor()
+                )
+                .build();
+        
+        org.springframework.ai.chat.model.ChatResponse chatResponse = dynamicChatClient
                 .prompt()
                 .user(message)
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
