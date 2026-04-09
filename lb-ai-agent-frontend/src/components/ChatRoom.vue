@@ -25,10 +25,10 @@
                   <template v-if="msg.contentSegments && msg.contentSegments.length">
                     <template v-for="(seg, si) in msg.contentSegments" :key="si">
                       <span v-if="seg.type === 'TOOL_CALL'" class="tool-call">{{ seg.text }}</span>
-                      <span v-else class="text-seg">{{ seg.text }}</span>
+                      <div v-else class="text-seg" v-html="toHtml(seg.text)"></div>
                     </template>
                   </template>
-                  <span v-else>{{ msg.content }}</span>
+                  <div v-else class="text-seg" v-html="toHtml(msg.content)"></div>
                 </template>
                 <!-- 打字光标 -->
                 <span v-if="connectionStatus === 'connecting' && index === messages.length - 1 && !msg.isThinking" class="typing-indicator">▋</span>
@@ -69,7 +69,7 @@
                   </div>
                 </div>
               </div>
-              <div class="message-time">{{ formatTime(msg.time) }}</div>
+              <div v-if="msg.time" class="message-time">{{ formatTime(msg.time) }}</div>
             </div>
           </div>
         </div>
@@ -93,7 +93,7 @@
                 </button>
                 <span class="tooltip-text">复制</span>
               </div>
-              <div class="message-time">{{ formatTime(msg.time) }}</div>
+              <div v-if="msg.time" class="message-time">{{ formatTime(msg.time) }}</div>
             </div>
           </div>
           <div class="avatar user-avatar">
@@ -324,6 +324,66 @@ const copyMessage = async (content) => {
 const formatTime = (timestamp) => {
   const date = new Date(timestamp)
   return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+}
+
+// 简易安全的 Markdown 转换器（支持代码块、行内代码、粗体、斜体、标题、链接、无序列表、换行）
+const escapeHtml = (unsafe) => {
+  if (unsafe === null || unsafe === undefined) return ''
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+const markdownToHtml = (text) => {
+  if (!text) return ''
+  let s = String(text)
+
+  // escape first
+  s = escapeHtml(s)
+
+  // code blocks ``` ```
+  s = s.replace(/```([\s\S]*?)```/g, (m, code) => {
+    return `<pre><code>${escapeHtml(code)}</code></pre>`
+  })
+
+  // headings # ... (h1-h6)
+  s = s.replace(/^###### (.*)$/gm, '<h6>$1</h6>')
+  s = s.replace(/^##### (.*)$/gm, '<h5>$1</h5>')
+  s = s.replace(/^#### (.*)$/gm, '<h4>$1</h4>')
+  s = s.replace(/^### (.*)$/gm, '<h3>$1</h3>')
+  s = s.replace(/^## (.*)$/gm, '<h2>$1</h2>')
+  s = s.replace(/^# (.*)$/gm, '<h1>$1</h1>')
+
+  // unordered lists: lines starting with - or *
+  s = s.replace(/(^|\n)([ \t]*[-*] .+(?:\n[ \t]*[-*] .+)*)/g, (m, prefix, listBlock) => {
+    const items = listBlock.split(/\n/).map(l => l.replace(/^[ \t]*[-*] /, ''))
+    return prefix + '<ul>' + items.map(i => `${i}`).join('') + '</ul>'
+  })
+
+  // links [text](url)
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+
+  // bold **text**
+  s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+  // italic *text* or _text_
+  s = s.replace(/(^|[^*])\*(?!\*)([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+  s = s.replace(/_([^_]+)_/g, '<em>$1</em>')
+
+  // inline code `code`
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>')
+
+  // paragraphs: split by double newlines
+  const parts = s.split(/\n{2,}/g).map(p => p.trim()).filter(Boolean)
+  s = parts.map(p => p.replace(/\n/g, '<br>')).map(p => `<p>${p}</p>`).join('')
+
+  return s
+}
+
+const toHtml = (text) => {
+  return markdownToHtml(text || '')
 }
 
 // 自动滚动到底部
@@ -783,6 +843,14 @@ onUnmounted(() => {
 /* 普通文本段落也保留换行 */
 .text-seg {
   white-space: pre-wrap;
+}
+
+.text-seg pre {
+  overflow: auto;
+  padding: 8px;
+  background: #222;
+  color: #eaeaea;
+  border-radius: 6px;
 }
 
 /* 连续消息气泡样式 */

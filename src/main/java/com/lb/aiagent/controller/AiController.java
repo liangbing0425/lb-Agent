@@ -4,6 +4,7 @@ import com.lb.aiagent.ai.agent.AgentGGG;
 import com.lb.aiagent.service.ChatService;
 import com.lb.aiagent.model.response.AiChatResponse;
 import jakarta.annotation.Resource;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
@@ -11,6 +12,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/ai")
@@ -52,5 +55,16 @@ public class AiController {
     public Flux<AiChatResponse> doChatByAgentSSE(String message) {
         AgentGGG agentGGG = new AgentGGG(allTools, ollamaChatModel);
         return agentGGG.runStream(message);
+    }
+
+    /**
+     * 获取历史聊天记录
+     *
+     * @param chatId 会话ID（文件名）
+     * @return 消息列表
+     */
+    @GetMapping("/chat/history")
+    public List<Message> getChatHistory(String chatId) {
+        return chatService.getChatHistory(chatId);
     }
 }

@@ -54,7 +54,15 @@ export const chatByAgent = (message) => {
   return connectSSE('/ai/chat/agent/sse', { message })
 }
 
+// 获取历史聊天记录
+export const getChatHistory = (chatId) => {
+  return request.get('/ai/chat/history', {
+    params: { chatId }
+  })
+}
+
 export default {
   chatByAsk: chatByAsk,
-  chatByAgent: chatByAgent
+  chatByAgent: chatByAgent,
+  getChatHistory: getChatHistory
 } 

@@ -72,10 +72,10 @@ const searchQuery = ref('')
 
 // 模拟对话记录数据
 const chatHistory = ref([
-  { id: '1', title: '关于人工智能的讨论', time: Date.now() - 3600000 },
-  { id: '2', title: '编程问题解答', time: Date.now() - 7200000 },
-  { id: '3', title: '生活建议', time: Date.now() - 86400000 },
-  { id: '4', title: '技术文档查询', time: Date.now() - 172800000 },
+  { id: 'guest_1', title: '关于人工智能的讨论', time: Date.now() - 3600000 },
+  { id: 'guest_2', title: '情景问题回复', time: Date.now() - 7200000 },
+  { id: 'guest_3', title: '请假条', time: Date.now() - 86400000 },
+  { id: 'guest_4', title: '谈判技巧', time: Date.now() - 172800000 },
 ])
 
 // 过滤对话记录

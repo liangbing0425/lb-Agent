@@ -42,7 +42,7 @@ public class RagCustomAdvisorFactory {
                 .vectorStore(vectorStore)
                 .filterExpression(expression) // 过滤条件
                 .similarityThreshold(0.5) // 相似度阈值
-                .topK(3) // 返回文档数量
+                .topK(1) // 返回文档数量
                 .build();
 
         // 创建包装器，用于捕获检索到的文档

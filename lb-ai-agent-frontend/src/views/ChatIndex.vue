@@ -56,7 +56,7 @@ import { useHead } from '@vueuse/head'
 import ChatRoom from '../components/ChatRoom.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
 import AppFooter from '../components/AppFooter.vue'
-import { chatByAsk, chatByAgent } from '../api'
+import { chatByAsk, chatByAgent, getChatHistory } from '../api'
 
 // 设置页面标题和元数据
 useHead({
@@ -99,12 +99,16 @@ const generateChatId = () => {
 
 // 添加消息到列表（支持 contentSegments：[{type: 'TEXT'|'TOOL_CALL', text: string}]）
 const addMessage = (content, isUser, options = {}) => {
+  // 如果调用者在 options 中显式提供了 time（包括 null），则使用该值；
+  // 否则默认使用当前时间。这样可以在加载历史消息时传入 { time: null }
+  // 来避免为历史消息填充当前时间戳。
+  const time = Object.prototype.hasOwnProperty.call(options, 'time') ? options.time : new Date().getTime()
   messages.value.push({
     content: content || '',
     // 结构化的内容片段，优先使用 segments 渲染；方便区分 TEXT / TOOL_CALL
     contentSegments: options.contentSegments || [],
     isUser,
-    time: new Date().getTime(),
+    time,
     isThinking: options.isThinking || false,
     documents: options.documents || null,
     ...options
@@ -250,11 +254,30 @@ const handleTempChat = () => {
 }
 
 // 处理选择对话
-const handleSelectChat = (selectedChatId) => {
+const handleSelectChat = async (selectedChatId) => {
   chatId.value = selectedChatId
-  // 这里可以加载该对话的历史消息
   messages.value = []
-  addMessage('加载对话历史...', false)
+  
+  try {
+    // 加载该对话的历史消息
+    const response = await getChatHistory(selectedChatId)
+    const historyMessages = response.data || []
+    
+    addMessage('你好~，我是Chat GGG，如果能解决你的问题，我很开心~', false, { time: null })
+    // 转换后端消息格式为前端格式
+    historyMessages.forEach(msg => {
+      // 加载历史消息时不填充时间（传入 time: null）以便前端不显示“当前时间”占位
+      addMessage(
+        msg.text || '', 
+        msg.messageType === 'USER',
+        { time: null }
+      )
+    })
+    console.log()
+  } catch (error) {
+    console.error('加载历史消息失败:', error)
+    addMessage('加载对话历史失败，请重试', false)
+  }
 }
 
 // 切换下拉菜单

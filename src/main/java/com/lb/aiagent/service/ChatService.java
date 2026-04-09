@@ -11,6 +11,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.tool.ToolCallback;
@@ -190,5 +191,18 @@ public class ChatService {
         String content = chatResponse.getResult().getOutput().getText();
         log.info("content: {}", content);
         return content;
+    }
+
+    /**
+     * 获取指定会话的历史聊天记录
+     *
+     * @param chatId 会话ID（文件名）
+     * @return 消息列表
+     */
+    public List<Message> getChatHistory(String chatId) {
+        // 初始化基于文件的对话记忆
+        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
+        FileBasedChatMemory chatMemory = new FileBasedChatMemory(fileDir);
+        return chatMemory.get(chatId);
     }
 }
