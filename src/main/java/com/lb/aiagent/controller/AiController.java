@@ -1,6 +1,7 @@
 package com.lb.aiagent.controller;
 
 import com.lb.aiagent.ai.agent.AgentGGG;
+import com.lb.aiagent.model.dto.AskChatRequest;
 import com.lb.aiagent.service.ChatService;
 import com.lb.aiagent.model.response.AiChatResponse;
 import jakarta.annotation.Resource;
@@ -8,9 +9,7 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -34,15 +33,14 @@ public class AiController {
     private ChatModel ollamaChatModel;
 
     /**
-     * SSE 流式调用
+     * SSE 流式调用（Ask模式）
      *
-     * @param message
-     * @param chatId
-     * @return
+     * @param request 请求参数，包含消息、对话ID和RAG配置
+     * @return 流式响应
      */
-    @GetMapping(value = "/chat/ask/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<AiChatResponse> doChatByAskSSE(String message, String chatId) {
-        return chatService.doChatByStream(message, chatId);
+    @PostMapping(value = "/chat/ask/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<AiChatResponse> doChatByAskSSE(@RequestBody AskChatRequest request) {
+        return chatService.doChatByStream(request);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.lb.aiagent.service;
 
 import com.lb.aiagent.ai.advisor.MyLoggerAdvisor;
 import com.lb.aiagent.ai.chatmemory.FileBasedChatMemory;
+import com.lb.aiagent.model.dto.AskChatRequest;
 import com.lb.aiagent.model.response.AiChatResponse;
 import com.lb.aiagent.ai.rag.RagCustomAdvisorFactory;
 import com.lb.aiagent.ai.rag.QueryRewriter;
@@ -67,13 +68,18 @@ public class ChatService {
      * 和 RAG 知识库进行对话（流式版本，带文档引用）
      * 使用 Sinks.One 解决并发请求时文档污染问题
      *
-     * @param message 用户消息
-     * @param chatId  会话ID
+     * @param request 请求对象，包含消息、会话ID和RAG配置
      * @return 流式响应（包含文本和文档引用）
      */
-    public Flux<AiChatResponse> doChatByStream(String message, String chatId) {
-        // 查询重写（同步，在流式开始前完成）
-        //String rewrittenMessage = queryRewriter.doQueryRewrite(message);
+    public Flux<AiChatResponse> doChatByStream(AskChatRequest request) {
+        String message = request.getMessage();
+        String chatId = request.getChatId();
+        AskChatRequest.RagConfig ragConfig = request.getRagConfig();
+        
+        // 查询重写
+        if (ragConfig.getEnableQueryRewrite() != null && ragConfig.getEnableQueryRewrite()) {
+            message = queryRewriter.doQueryRewrite(message);
+        }
 
         // 每次请求创建独立的 Sink，避免并发污染
         Sinks.One<List<Document>> documentSink = Sinks.one();
@@ -81,14 +87,18 @@ public class ChatService {
         // 文本流
         Flux<AiChatResponse> textFlux = chatClient
                 .prompt()
-                // 使用改写后的查询
                 .user(message)
                 .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, chatId))
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
                 // 应用自定义的 RAG 检索增强服务，通过 sink 捕获文档
+                // 传递 RAG 配置参数：topK, similarityThreshold, metadataFilter
                 .advisors(RagCustomAdvisorFactory.createEmotionAppRagCustomAdvisor(
-                        vectorStore, null, documentSink::tryEmitValue))
+                        vectorStore,
+                        documentSink::tryEmitValue,
+                        ragConfig.getTopK(),
+                        ragConfig.getSimilarityThreshold(),
+                        ragConfig.getMetadataFilter()))
                 .stream()
                 .content()
                 .map(AiChatResponse::text);

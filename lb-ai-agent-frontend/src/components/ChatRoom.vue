@@ -170,6 +170,58 @@
       </div>
       <div class="footer">内容由GGG生成，仅供参考</div>
     </div>
+    
+    <!-- RAG配置面板 -->
+    <div v-if="isRagConfigOpen && chatMode === 'ask'" class="rag-config-panel">
+      <div class="rag-config-header">
+        <span>RAG 配置</span>
+        <button class="close-btn" @click="toggleRagConfig">×</button>
+      </div>
+      <div class="rag-config-content">
+        <div class="config-item">
+          <label>文档检索数 (Top K)</label>
+          <input 
+            type="number" 
+            v-model.number="ragConfig.topK" 
+            min="1" 
+            max="20"
+            class="config-input"
+          />
+        </div>
+        <div class="config-item">
+          <label>检索匹配阈值 (0-1)</label>
+          <input 
+            type="number" 
+            v-model.number="ragConfig.similarityThreshold" 
+            min="0" 
+            max="1" 
+            step="0.1"
+            class="config-input"
+          />
+        </div>
+        <div class="config-item">
+          <label>文件名过滤</label>
+          <input 
+            type="text" 
+            v-model="ragConfig.metadataFilter" 
+            placeholder="可选，用于过滤文档"
+            class="config-input"
+          />
+        </div>
+        <div class="config-item checkbox-item">
+          <label>
+            <input type="checkbox" v-model="ragConfig.enableQueryRewrite" />
+            <span>启用查询重写</span>
+          </label>
+        </div>
+        <div class="config-item checkbox-item">
+          <label>
+            <input type="checkbox" v-model="ragConfig.enableMultiQuery" />
+            <span>启用多查询扩展</span>
+          </label>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -193,17 +245,27 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['send-message', 'stop-generation', 'mode-change'])
+const emit = defineEmits(['send-message', 'stop-generation', 'mode-change', 'rag-config-change'])
 
 const inputMessage = ref('')
 const messagesContainer = ref(null)
 const textareaRef = ref(null)
 const isAtBottom = ref(true)
 const isModeDropdownOpen = ref(false)
+const isRagConfigOpen = ref(false)
 const modeOptions = {
   ask: 'Ask',
   agent: 'Agent'
 }
+
+// RAG配置
+const ragConfig = reactive({
+  topK: 3,
+  similarityThreshold: 0.5,
+  metadataFilter: '',
+  enableQueryRewrite: false,
+  enableMultiQuery: false
+})
 
 // 检测是否有暂停且有内容的AI消息
 const hasPausedWithContent = computed(() => {
@@ -264,6 +326,22 @@ const selectMode = (value) => {
   // 向父组件通知模式变更
   emit('mode-change', value)
 }
+
+// RAG配置面板控制
+const toggleRagConfig = () => {
+  isRagConfigOpen.value = !isRagConfigOpen.value
+}
+
+// 获取RAG配置（供父组件调用）
+const getRagConfig = () => {
+  return { ...ragConfig }
+}
+
+// 暴露方法给父组件
+defineExpose({
+  getRagConfig,
+  toggleRagConfig
+})
 
 // 获取消息纯文本（合并 contentSegments 或回退到 content 字段）
 const getMessageText = (msg) => {
@@ -1116,6 +1194,126 @@ onUnmounted(() => {
 
 .mode-selector .dropdown-icon.rotated {
   transform: rotate(90deg);
+}
+
+/* RAG配置按钮 */
+.rag-config-button {
+  position: absolute;
+  left: 12px;
+  bottom: 60px;
+  width: 32px;
+  height: 32px;
+  background-color: #333;
+  border: 1px solid #3a3a3a;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #888;
+  z-index: 120;
+}
+
+.rag-config-button:hover {
+  background-color: #444;
+  color: #fff;
+  border-color: #555;
+}
+
+/* RAG配置面板 */
+.rag-config-panel {
+  position: absolute;
+  bottom: 170px;
+  right: 20px;
+  width: 320px;
+  background-color: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.rag-config-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: #333;
+  border-bottom: 1px solid #3a3a3a;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: #888;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.close-btn:hover {
+  color: #fff;
+}
+
+.rag-config-content {
+  padding: 16px;
+}
+
+.config-item {
+  margin-bottom: 16px;
+}
+
+.config-item:last-child {
+  margin-bottom: 0;
+}
+
+.config-item label {
+  display: block;
+  font-size: 13px;
+  color: #ccc;
+  margin-bottom: 6px;
+}
+
+.config-input {
+  width: 100%;
+  padding: 8px 12px;
+  background-color: #333;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.config-input:focus {
+  border-color: #555;
+}
+
+.checkbox-item label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #ccc;
+}
+
+.checkbox-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 @keyframes fadeIn {

@@ -26,11 +26,20 @@
           </div>
         </div>
         <h1 class="title">Chat GGG</h1>
+        <!-- RAG 配置按钮（移动到 ChatIndex header） -->
+        <div class="header-rag-button" @click="openRagConfig" title="RAG 配置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </div>
+        
       </div>
 
       <div class="content-wrapper">
         <div class="chat-area">
           <ChatRoom
+            ref="chatRoomRef"
             :messages="messages"
             :connection-status="connectionStatus"
             :chat-mode="selectedChatMode"
@@ -79,9 +88,17 @@ const chatId = ref('')
 const connectionStatus = ref('disconnected')
 const selectedModel = ref('qwen3')
 const isDropdownOpen = ref(false)
+const chatRoomRef = ref(null)
 const modelOptions = {
   'qwen3': 'Qwen 3',
   'qwen3.5': 'Qwen 3.5'
+}
+
+// 打开 RAG 配置面板（通过 child component 的 toggleRagConfig）
+const openRagConfig = () => {
+  if (chatRoomRef.value && typeof chatRoomRef.value.toggleRagConfig === 'function') {
+    chatRoomRef.value.toggleRagConfig()
+  }
 }
 
 // 聊天模式：ask => 普通问答，agent => 智能体对话
@@ -149,7 +166,23 @@ const sendMessage = (message) => {
     eventSource = chatByAgent(message)
   } else {
     // 普通问答（Ask）（保留 chatId）
-    eventSource = chatByAsk(message, chatId.value)
+    // 获取RAG配置
+    const ragConfig = chatRoomRef.value?.getRagConfig() || {
+      topK: 3,
+      similarityThreshold: 0.5,
+      metadataFilter: '',
+      enableQueryRewrite: false,
+      enableMultiQuery: false
+    }
+    
+    // 构建请求体
+    const requestBody = {
+      message: message,
+      chatId: chatId.value,
+      ragConfig: ragConfig
+    }
+    
+    eventSource = chatByAsk(requestBody)
   }
   
   // 监听SSE消息：把流按类型追加为结构化的 contentSegments
@@ -163,14 +196,20 @@ const sendMessage = (message) => {
         if (aiMessageIndex >= messages.value.length) return
 
         if (response.type === 'TEXT') {
-          // 文本类型 - 追加一个 TEXT 段
+          // 文本类型 - 流式追加：如果上一个段是 TEXT，则追加到其 text 中，避免每个块都渲染成独立段落
           const text = response.text || ''
-          const seg = { type: 'TEXT', text }
           // 确保 contentSegments 数组存在
           if (!messages.value[aiMessageIndex].contentSegments) {
             messages.value[aiMessageIndex].contentSegments = []
           }
-          messages.value[aiMessageIndex].contentSegments.push(seg)
+          const segs = messages.value[aiMessageIndex].contentSegments
+          const last = segs[segs.length - 1]
+          if (last && last.type === 'TEXT') {
+            // 直接拼接，不添加额外分隔符（后端或 markdown 规则负责换行语义）
+            last.text = String(last.text || '') + String(text || '')
+          } else {
+            segs.push({ type: 'TEXT', text })
+          }
           messages.value[aiMessageIndex].isThinking = false
         } else if (response.type === 'TOOL_CALL') {
           // 工具调用 - 追加 TOOL_CALL 段
@@ -467,6 +506,22 @@ const stopGeneration = () => {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+
+.header-rag-button {
+  position: absolute;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #cbd5e1;
+}
+.header-rag-button:hover {
+  background-color: rgba(255,255,255,0.04);
 }
 
 .chat-id {
