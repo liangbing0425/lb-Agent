@@ -1,17 +1,18 @@
-# 使用预装 Maven 和 JDK21 的镜像
-FROM maven:3.9-amazoncorretto-21
+# 多阶段构建 - 第一阶段：编译
+FROM maven:3.9-amazoncorretto-21 AS build
 WORKDIR /app
-
-# 只复制必要的源代码和配置文件
 COPY pom.xml .
 COPY src ./src
-COPY tmp ./tmp
-
-# 使用 Maven 执行打包
 RUN mvn clean package -DskipTests
 
-# 暴露应用端口
+# 第二阶段：运行
+FROM amazoncorretto:21-alpine
+WORKDIR /app
+COPY --from=build /app/target/lb-ai-agent-0.0.1-SNAPSHOT.jar app.jar
+COPY tmp ./tmp
+
 EXPOSE 8123
 
-# 使用生产环境配置启动应用
-CMD ["java", "-jar", "/app/target/lb-ai-agent-0.0.1-SNAPSHOT.jar", "--spring.profiles.active=prod"]
+ENV JAVA_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC"
+
+CMD java $JAVA_OPTS -jar app.jar --spring.profiles.active=prod

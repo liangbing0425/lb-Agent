@@ -25,15 +25,10 @@ services:
   # 后端服务
   backend:
     build:
-      context: src/main/java/com/lb/aiagent
+      context: .
       dockerfile: Dockerfile
     container_name: lb-ai-backend
     restart: always
-    environment:
-      POSTGRES_PASSWORD: root
-      DASHSCOPE_API_KEY: xxx
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-      SEARCH_API_KEY: xxxx
     ports:
       - "8123:8123"
     volumes:
