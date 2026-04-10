@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: lb-ai-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - lb-ai-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 后端服务
+  backend:
+    build:
+      context: src/main/java/com/lb/aiagent
+      dockerfile: Dockerfile
+    container_name: lb-ai-backend
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: root
+      DASHSCOPE_API_KEY: xxx
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      SEARCH_API_KEY: xxxx
+    ports:
+      - "8123:8123"
+    volumes:
+      - ./tmp:/app/tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lb-ai-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # 前端服务
+  frontend:
+    build:
+      context: ./lb-ai-agent-frontend
+      dockerfile: Dockerfile
+    container_name: lb-ai-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - lb-ai-network
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  lb-ai-network:
+    driver: bridge

@@ -171,7 +171,7 @@ public class ChatService {
     private ToolCallback[] allTools;
 
     /**
-     * AI 恋爱报告功能（支持调用工具）
+     * 支持调用工具
      *
      * @param message
      * @param chatId
@@ -204,12 +204,11 @@ public class ChatService {
     }
 
     // AI 调用 MCP 服务
-
     @Resource
     private ToolCallbackProvider toolCallbackProvider;
 
     /**
-     * AI 恋爱报告功能（调用 MCP 服务）
+     * 调用 MCP 服务
      *
      * @param message
      * @param chatId

@@ -5,6 +5,7 @@ WORKDIR /app
 # 只复制必要的源代码和配置文件
 COPY pom.xml .
 COPY src ./src
+COPY tmp ./tmp
 
 # 使用 Maven 执行打包
 RUN mvn clean package -DskipTests
